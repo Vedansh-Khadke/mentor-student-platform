@@ -41,6 +41,8 @@ public class SecurityConfig {
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/health", "/api/auth/signup", "/api/auth/login", "/error").permitAll()
+                // The WebSocket handshake is open; the JWT is checked in StompAuthInterceptor.
+                .requestMatchers("/ws/**").permitAll()
                 .requestMatchers("/api/auth/mentor-only", "/api/sessions/create").hasRole("MENTOR")
                 .anyRequest().authenticated())
             // No token / bad token -> 401 Unauthorized (instead of Spring's default 403).
@@ -68,6 +70,9 @@ public class SecurityConfig {
         config.setAllowedOrigins(List.of(frontendUrl));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        // SockJS's first request (/ws/info) is sent "with credentials", which the browser
+        // only allows if the server says so. Safe here because we allow one exact origin.
+        config.setAllowCredentials(true);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);
         return source;

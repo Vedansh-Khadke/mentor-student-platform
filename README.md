@@ -48,7 +48,7 @@ mvnw.cmd test                 # run tests (uses an in-memory H2 database)
 1. ✅ Setup (backend + frontend + DB connection)
 2. ✅ Auth with JWT and mentor/student roles
 3. ✅ Sessions: create, join by link, end
-4. Shared code editor (STOMP WebSocket + Monaco)
+4. ✅ Shared code editor (STOMP WebSocket + Monaco)
 5. Chat with saved history
 6. Video call (WebRTC)
 7. Integration and reconnect handling
@@ -69,4 +69,19 @@ mvnw.cmd test                 # run tests (uses an in-memory H2 database)
 | GET | `/api/sessions/{id}` | participant | session details |
 | GET | `/api/sessions/mine` | logged in | my sessions, newest first |
 
+| GET | `/api/sessions/{id}/code` | participant | latest editor code + language |
+
 Send the token as `Authorization: Bearer <token>`.
+
+## Real-time (STOMP over WebSocket at `/ws`, SockJS fallback)
+
+Send the JWT in the STOMP CONNECT frame: `Authorization: Bearer <token>`.
+
+| Direction | Destination | Payload |
+|---|---|---|
+| send | `/app/session/{id}/code` | `{code, language}` |
+| subscribe | `/topic/session/{id}/code` | `{code, language, senderId}` |
+| subscribe | `/topic/session/{id}/status` | the session (on join / end) |
+| subscribe | `/user/queue/errors` | error text if a message was rejected |
+
+Only the session's mentor and student may subscribe to its topics.

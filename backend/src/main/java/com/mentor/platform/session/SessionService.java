@@ -9,7 +9,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import org.springframework.messaging.simp.SimpMessagingTemplate;
+
 import com.mentor.platform.auth.AuthUser;
+import com.mentor.platform.realtime.CodeService;
 import com.mentor.platform.session.dto.SessionDto;
 import com.mentor.platform.user.Role;
 import com.mentor.platform.user.User;
@@ -32,10 +35,24 @@ public class SessionService {
 
     private final SessionRepository sessions;
     private final UserRepository users;
+    private final SimpMessagingTemplate messaging;
+    private final CodeService codeService;
 
-    public SessionService(SessionRepository sessions, UserRepository users) {
+    public SessionService(SessionRepository sessions, UserRepository users,
+                          SimpMessagingTemplate messaging, CodeService codeService) {
         this.sessions = sessions;
         this.users = users;
+        this.messaging = messaging;
+        this.codeService = codeService;
+    }
+
+    /**
+     * Tell everyone in the room that the session changed (student joined / session ended).
+     * This replaces the 3-second polling from Step 3.
+     */
+    private SessionDto broadcast(SessionDto dto) {
+        messaging.convertAndSend("/topic/session/" + dto.id() + "/status", dto);
+        return dto;
     }
 
     public SessionDto create(AuthUser me, String title) {
@@ -69,7 +86,7 @@ public class SessionService {
         session.setStatus(SessionStatus.ACTIVE);
         session.setStartedAt(Instant.now());
         // No save() needed: inside a transaction, JPA notices the changes and writes them.
-        return SessionDto.from(session);
+        return broadcast(SessionDto.from(session));
     }
 
     public SessionDto end(AuthUser me, UUID sessionId) {
@@ -77,6 +94,8 @@ public class SessionService {
         if (session.getStatus() != SessionStatus.ENDED) {
             session.setStatus(SessionStatus.ENDED);
             session.setEndedAt(Instant.now());
+            codeService.flushAndForget(sessionId);
+            return broadcast(SessionDto.from(session));
         }
         return SessionDto.from(session);
     }
@@ -90,6 +109,20 @@ public class SessionService {
     public List<SessionDto> mine(AuthUser me) {
         return sessions.findByMentorIdOrStudentIdOrderByCreatedAtDesc(me.id(), me.id())
                 .stream().map(SessionDto::from).toList();
+    }
+
+    /** Used by the WebSocket security check: may this user listen to this session? */
+    @Transactional(readOnly = true)
+    public boolean isParticipant(UUID sessionId, UUID userId) {
+        return sessions.findById(sessionId).map(s -> s.isParticipant(userId)).orElse(false);
+    }
+
+    /** May this user still change things in this session (participant and not ended)? */
+    @Transactional(readOnly = true)
+    public boolean isOpenForParticipant(UUID sessionId, UUID userId) {
+        return sessions.findById(sessionId)
+                .map(s -> s.isParticipant(userId) && s.getStatus() != SessionStatus.ENDED)
+                .orElse(false);
     }
 
     private Session load(UUID id) {
