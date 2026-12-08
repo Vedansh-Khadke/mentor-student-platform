@@ -40,15 +40,29 @@ export default function SessionRoom() {
   }, [id, router]);
 
   // 2) Open the WebSocket once we're in the session.
-  const { client, connected } = useStomp(session !== null);
+  const { client, connected, reconnecting } = useStomp(session !== null);
+  const [online, setOnline] = useState<string[]>([]);
 
   // 3) Live session updates (student joined / session ended) pushed by the server.
   //    This replaces the 3-second polling from Step 3.
+  //    Presence (who has the room open) is subscribed FIRST, because subscribing to
+  //    /status is what marks us online and triggers the presence broadcast.
   useEffect(() => {
     if (!client || !connected) return;
-    const sub = client.subscribe(`/topic/session/${id}/status`, (msg) => setSession(JSON.parse(msg.body)));
-    return () => sub.unsubscribe();
+    const presenceSub = client.subscribe(`/topic/session/${id}/presence`, (msg) => setOnline(JSON.parse(msg.body).online));
+    const statusSub = client.subscribe(`/topic/session/${id}/status`, (msg) => setSession(JSON.parse(msg.body)));
+    return () => {
+      presenceSub.unsubscribe();
+      statusSub.unsubscribe();
+    };
   }, [client, connected, id]);
+
+  // Small green/grey dot next to a name.
+  const dot = (userId?: string) =>
+    userId && (
+      <span title={online.includes(userId) ? "online" : "offline"}
+        className={`ml-1 inline-block h-2 w-2 rounded-full ${online.includes(userId) ? "bg-green-500" : "bg-zinc-400"}`} />
+    );
 
   async function copyLink() {
     await navigator.clipboard.writeText(inviteLink(id));
@@ -84,7 +98,8 @@ export default function SessionRoom() {
             <StatusBadge status={session.status} />
           </div>
           <p className="text-sm text-zinc-500">
-            Mentor: {session.mentor.name} · Student: {session.student?.name ?? "waiting to join…"}
+            Mentor: {session.mentor.name}{dot(session.mentor.id)} · Student:{" "}
+            {session.student ? <>{session.student.name}{dot(session.student.id)}</> : "waiting to join…"}
           </p>
         </div>
         <div className="flex gap-2">
@@ -102,6 +117,11 @@ export default function SessionRoom() {
         </div>
       </header>
 
+      {reconnecting && session.status !== "ENDED" && (
+        <p className="rounded-md bg-amber-100 p-3 text-sm text-amber-900">
+          Connection lost. Reconnecting… (your code and messages will catch up automatically)
+        </p>
+      )}
       {session.status === "WAITING" && (
         <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">
           Send the invite link to your student. This page updates when they join.

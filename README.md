@@ -57,7 +57,7 @@ mvnw.cmd test                 # run tests (uses an in-memory H2 database)
 4. ✅ Shared code editor (STOMP WebSocket + Monaco)
 5. ✅ Chat with saved history
 6. ✅ Video call (WebRTC)
-7. Integration and reconnect handling
+7. ✅ Integration and reconnect handling
 8. Deployment (Render/Railway + Vercel), demo video
 
 ## API so far
@@ -77,6 +77,7 @@ mvnw.cmd test                 # run tests (uses an in-memory H2 database)
 
 | GET | `/api/sessions/{id}/code` | participant | latest editor code + language |
 | GET | `/api/sessions/{id}/messages` | participant | chat history, oldest first |
+| GET | `/api/sessions/{id}/presence` | participant | `{online: [userIds]}` |
 
 Send the token as `Authorization: Bearer <token>`.
 
@@ -92,6 +93,7 @@ Send the JWT in the STOMP CONNECT frame: `Authorization: Bearer <token>`.
 | subscribe | `/topic/session/{id}/chat` | `{id, senderId, senderName, content, sentAt}` |
 | send | `/app/session/{id}/signal` | `{type: ready/offer/answer/ice/leave, data}` |
 | subscribe | `/topic/session/{id}/signal` | same + `senderId` (WebRTC signaling) |
+| subscribe | `/topic/session/{id}/presence` | `{online: [userIds]}` when someone joins/leaves the room |
 | subscribe | `/topic/session/{id}/status` | the session (on join / end) |
 | subscribe | `/user/queue/errors` | error text if a message was rejected |
 

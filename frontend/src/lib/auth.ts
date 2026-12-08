@@ -26,6 +26,6 @@ export function logout() {
  * Only same-site paths are allowed, so nobody can redirect users to another website.
  */
 export function afterLoginPath(): string {
-  const next = new URLSearchParams(window.location.search).get("next");
+  const next = new URLSearchParams(window.location.search).get("next"); // already URL-decoded
   return next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
 }

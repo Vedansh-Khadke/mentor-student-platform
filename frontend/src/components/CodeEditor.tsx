@@ -41,22 +41,32 @@ export function CodeEditor({ sessionId, myUserId, client, connected, readOnly }:
     });
   }, [sessionId]);
 
+  // Put code from the other person (or the server) into my editor.
+  function applyRemote(update: CodeUpdate) {
+    setLanguage(update.language);
+    const editor = editorRef.current;
+    if (editor && editor.getValue() !== update.code) {
+      applyingRemote.current = true;
+      const view = editor.saveViewState(); // keep my cursor and scroll position
+      editor.setValue(update.code);
+      if (view) editor.restoreViewState(view);
+      applyingRemote.current = false;
+    }
+  }
+
   // 2) Listen for the other person's changes.
   useEffect(() => {
     if (!client || !connected) return;
     const sub = client.subscribe(`/topic/session/${sessionId}/code`, (msg) => {
       const update: CodeUpdate = JSON.parse(msg.body);
       if (update.senderId === myUserId) return; // our own echo
-      setLanguage(update.language);
-      const editor = editorRef.current;
-      if (editor && editor.getValue() !== update.code) {
-        applyingRemote.current = true;
-        const view = editor.saveViewState(); // keep my cursor and scroll position
-        editor.setValue(update.code);
-        if (view) editor.restoreViewState(view);
-        applyingRemote.current = false;
-      }
+      applyRemote(update);
     });
+    // After a (re)connect we may have missed changes while offline: fetch the latest once.
+    // Skip it if I have unsent typing, so my own edit isn't thrown away.
+    apiGet<CodeUpdate>(`/api/sessions/${sessionId}/code`)
+      .then((u) => { if (!sendTimer.current) applyRemote(u); })
+      .catch(() => {});
     return () => sub.unsubscribe();
   }, [client, connected, sessionId, myUserId]);
 
