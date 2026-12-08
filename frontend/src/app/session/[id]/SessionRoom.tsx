@@ -9,13 +9,14 @@ import { inviteLink, type Session } from "@/lib/sessions";
 import { StatusBadge } from "@/components/StatusBadge";
 import { CodeEditor } from "@/components/CodeEditor";
 import { ChatPanel } from "@/components/ChatPanel";
+import { VideoPanel } from "@/components/VideoPanel";
 import { useStomp } from "@/hooks/useStomp";
 
 /**
  * The session room: /session/{id}
  * Opening it = joining it. The backend decides what that means:
  * mentor -> just loads it, student -> becomes the session's student.
- * Live updates and the editor use one WebSocket (STOMP) connection. Video comes in Step 6.
+ * Live updates and the editor use one WebSocket (STOMP) connection.
  */
 export default function SessionRoom() {
   const { id } = useParams<{ id: string }>();
@@ -110,7 +111,7 @@ export default function SessionRoom() {
         <p className="rounded-md bg-zinc-100 p-3 text-sm text-zinc-700">This session has ended.</p>
       )}
 
-      {/* Editor + placeholders for the next steps */}
+      {/* Editor on the left; video and chat on the right */}
       <div className="grid flex-1 gap-4 md:grid-cols-3">
         <div className="md:col-span-2">
           {me && (
@@ -119,7 +120,10 @@ export default function SessionRoom() {
           )}
         </div>
         <div className="flex flex-col gap-4">
-          <div className="h-48 rounded-lg border-2 border-dashed border-zinc-300 p-4 text-zinc-400 dark:border-zinc-700">Video (Step 6)</div>
+          {me && (
+            <VideoPanel sessionId={id} myUserId={me.id} isMentor={me.id === session.mentor.id}
+              client={client} connected={connected} readOnly={session.status === "ENDED"} />
+          )}
           <div className="flex-1">
             {me && (
               <ChatPanel sessionId={id} myUserId={me.id} client={client} connected={connected}
