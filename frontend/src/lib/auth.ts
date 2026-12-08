@@ -19,3 +19,13 @@ export function saveToken(token: string) {
 export function logout() {
   localStorage.removeItem(TOKEN_KEY);
 }
+
+/**
+ * Where to go after login/signup. If the user was sent to /login from an invite link,
+ * the URL looks like /login?next=/session/abc, and we send them back there.
+ * Only same-site paths are allowed, so nobody can redirect users to another website.
+ */
+export function afterLoginPath(): string {
+  const next = new URLSearchParams(window.location.search).get("next");
+  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
+}

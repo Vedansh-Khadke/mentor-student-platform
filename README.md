@@ -47,7 +47,7 @@ mvnw.cmd test                 # run tests (uses an in-memory H2 database)
 
 1. ✅ Setup (backend + frontend + DB connection)
 2. ✅ Auth with JWT and mentor/student roles
-3. Sessions: create, join by link, end
+3. ✅ Sessions: create, join by link, end
 4. Shared code editor (STOMP WebSocket + Monaco)
 5. Chat with saved history
 6. Video call (WebRTC)
@@ -63,5 +63,10 @@ mvnw.cmd test                 # run tests (uses an in-memory H2 database)
 | POST | `/api/auth/login` | anyone | `{email, password}` → `{token, user}` |
 | GET | `/api/auth/me` | logged in | current user |
 | GET | `/api/auth/mentor-only` | MENTOR | role-check demo |
+| POST | `/api/sessions/create` | MENTOR | `{title}` → new session (WAITING) |
+| POST | `/api/sessions/join` | logged in | `{sessionId}` → student joins (ACTIVE) |
+| POST | `/api/sessions/end` | participant | `{sessionId}` → ENDED |
+| GET | `/api/sessions/{id}` | participant | session details |
+| GET | `/api/sessions/mine` | logged in | my sessions, newest first |
 
 Send the token as `Authorization: Bearer <token>`.
