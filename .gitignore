@@ -1,0 +1,22 @@
+# Secrets: never commit real .env files (the .env.example templates are committed)
+.env
+.env.local
+**/.env
+**/.env.local
+!**/.env.example
+
+# IntelliJ IDEA / VS Code
+.idea/
+*.iml
+.vscode/
+
+# Java / Maven
+backend/target/
+!backend/.mvn/wrapper/maven-wrapper.jar
+
+# Node / Next.js (frontend/.gitignore covers the rest)
+node_modules/
+
+# OS files
+.DS_Store
+Thumbs.db
