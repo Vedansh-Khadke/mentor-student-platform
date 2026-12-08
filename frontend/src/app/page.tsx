@@ -10,12 +10,18 @@ type Health = { status: string; database: string; databaseType: string };
 export default function Home() {
   const [health, setHealth] = useState<Health | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [slow, setSlow] = useState(false);
 
   // Runs once after the page loads: ask the backend if it and the database are up.
   useEffect(() => {
+    // The free Render server sleeps after 15 idle minutes and needs ~1 minute to wake up.
+    // If the check takes more than 4 s, tell the user instead of looking broken.
+    const timer = setTimeout(() => setSlow(true), 4000);
     apiGet<Health>("/api/health")
       .then(setHealth)
-      .catch((e: Error) => setError(e.message));
+      .catch((e: Error) => setError(e.message))
+      .finally(() => clearTimeout(timer));
+    return () => clearTimeout(timer);
   }, []);
 
   return (
@@ -30,7 +36,9 @@ export default function Home() {
       </div>
       <div className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
         {error && <p className="text-red-600">Backend not reachable: {error}</p>}
-        {!error && !health && <p>Checking…</p>}
+        {!error && !health && (
+          <p>{slow ? "Waking up the free server… this can take up to a minute ☕" : "Checking…"}</p>
+        )}
         {health && (
           <ul className="space-y-1">
             <li>Backend: <b>{health.status}</b></li>

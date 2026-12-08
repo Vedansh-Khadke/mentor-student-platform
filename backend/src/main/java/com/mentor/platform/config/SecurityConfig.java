@@ -67,11 +67,12 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(List.of(frontendUrl));
+        // Patterns allow several sites (comma-separated), e.g. your Vercel site + its preview URLs.
+        config.setAllowedOriginPatterns(List.of(frontendUrl.split("\\s*,\\s*")));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
         // SockJS's first request (/ws/info) is sent "with credentials", which the browser
-        // only allows if the server says so. Safe here because we allow one exact origin.
+        // only allows if the server says so. Safe here because we only allow our own frontend sites.
         config.setAllowCredentials(true);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);

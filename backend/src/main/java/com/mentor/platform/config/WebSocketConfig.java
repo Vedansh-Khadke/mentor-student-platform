@@ -35,7 +35,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
         registry.addEndpoint("/ws")
-                .setAllowedOriginPatterns(frontendUrl)
+                .setAllowedOriginPatterns(frontendUrl.split("\\s*,\\s*"))
                 // SockJS = fallback for networks that block WebSockets (uses HTTP tricks instead).
                 .withSockJS();
     }

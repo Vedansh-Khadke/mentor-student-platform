@@ -58,7 +58,7 @@ mvnw.cmd test                 # run tests (uses an in-memory H2 database)
 5. ✅ Chat with saved history
 6. ✅ Video call (WebRTC)
 7. ✅ Integration and reconnect handling
-8. Deployment (Render/Railway + Vercel), demo video
+8. ✅ Deployment (Render + Vercel + Neon, all free): see [DEPLOY.md](DEPLOY.md)
 
 ## API so far
 
