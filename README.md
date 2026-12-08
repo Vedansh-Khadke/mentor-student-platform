@@ -23,7 +23,7 @@ mentor-student-platform/
 1. **Open** the repo folder (`mentor-student-platform`) with File > Open. IntelliJ detects the Maven project from the root `pom.xml` and downloads dependencies.
 2. **Project SDK:** File > Project Structure > Project > SDK = Java 21.
 3. **Lombok:** IntelliJ bundles the Lombok plugin. If asked, click "Enable annotation processing".
-4. **Backend secrets:** copy `backend/.env.example` to `backend/.env` and fill in your Neon database values. `.env` is git-ignored.
+4. **Backend secrets:** copy `backend/.env.example` to `backend/.env` and fill in your Neon database values and a `JWT_SECRET`. `.env` is git-ignored.
 5. **Run the backend:** open `backend/src/main/java/com/mentor/platform/PlatformApplication.java` and click the green ▶ next to `main`.
    Check http://localhost:8080/api/health, which should show `"database":"UP"`.
 6. **Frontend:** open IntelliJ's Terminal (Alt+F12):
@@ -46,10 +46,22 @@ mvnw.cmd test                 # run tests (uses an in-memory H2 database)
 ## Build plan
 
 1. ✅ Setup (backend + frontend + DB connection)
-2. Auth with JWT and mentor/student roles
+2. ✅ Auth with JWT and mentor/student roles
 3. Sessions: create, join by link, end
 4. Shared code editor (STOMP WebSocket + Monaco)
 5. Chat with saved history
 6. Video call (WebRTC)
 7. Integration and reconnect handling
 8. Deployment (Render/Railway + Vercel), demo video
+
+## API so far
+
+| Method | Path | Who | What |
+|---|---|---|---|
+| GET | `/api/health` | anyone | backend + database status |
+| POST | `/api/auth/signup` | anyone | `{name, email, password, role}` → `{token, user}` |
+| POST | `/api/auth/login` | anyone | `{email, password}` → `{token, user}` |
+| GET | `/api/auth/me` | logged in | current user |
+| GET | `/api/auth/mentor-only` | MENTOR | role-check demo |
+
+Send the token as `Authorization: Bearer <token>`.
