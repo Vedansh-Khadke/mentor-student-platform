@@ -35,6 +35,12 @@ mentor-student-platform/
    ```
    Open http://localhost:3000. It should show Backend UP and Database UP.
 
+## Video call notes
+
+- Video goes directly between the two browsers (WebRTC); the server only relays the setup messages.
+- Uses Google's free STUN servers. For strict networks, add a free TURN server: see `frontend/.env.example`.
+- Browsers only allow the camera on `localhost` or `https://` sites.
+
 ## Without IntelliJ
 
 ```
@@ -50,7 +56,7 @@ mvnw.cmd test                 # run tests (uses an in-memory H2 database)
 3. ✅ Sessions: create, join by link, end
 4. ✅ Shared code editor (STOMP WebSocket + Monaco)
 5. ✅ Chat with saved history
-6. Video call (WebRTC)
+6. ✅ Video call (WebRTC)
 7. Integration and reconnect handling
 8. Deployment (Render/Railway + Vercel), demo video
 
@@ -84,6 +90,8 @@ Send the JWT in the STOMP CONNECT frame: `Authorization: Bearer <token>`.
 | subscribe | `/topic/session/{id}/code` | `{code, language, senderId}` |
 | send | `/app/session/{id}/chat` | `{content}` |
 | subscribe | `/topic/session/{id}/chat` | `{id, senderId, senderName, content, sentAt}` |
+| send | `/app/session/{id}/signal` | `{type: ready/offer/answer/ice/leave, data}` |
+| subscribe | `/topic/session/{id}/signal` | same + `senderId` (WebRTC signaling) |
 | subscribe | `/topic/session/{id}/status` | the session (on join / end) |
 | subscribe | `/user/queue/errors` | error text if a message was rejected |
 
