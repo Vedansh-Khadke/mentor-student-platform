@@ -6,11 +6,9 @@ import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.messaging.handler.annotation.DestinationVariable;
-import org.springframework.messaging.handler.annotation.MessageExceptionHandler;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.messaging.handler.annotation.SendTo;
-import org.springframework.messaging.simp.annotation.SendToUser;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -58,13 +56,6 @@ public class CodeSyncController {
         CodeUpdate update = new CodeUpdate(code, language, user.id()); // server sets the sender, not the client
         codeService.update(sessionId, update);
         return update;
-    }
-
-    /** If a message above throws, the sender gets the error on /user/queue/errors. */
-    @MessageExceptionHandler
-    @SendToUser("/queue/errors")
-    public String handleError(Exception e) {
-        return e.getMessage();
     }
 
     /** REST: the latest code, loaded once when the room opens. */
