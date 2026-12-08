@@ -11,6 +11,7 @@ import { createStompClient } from "@/lib/stomp";
 export function useStomp(enabled: boolean) {
   const [client, setClient] = useState<Client | null>(null);
   const [connected, setConnected] = useState(false);
+  const [everConnected, setEverConnected] = useState(false);
 
   useEffect(() => {
     if (!enabled) return;
@@ -19,6 +20,7 @@ export function useStomp(enabled: boolean) {
     c.onConnect = () => {
       setClient(c);
       setConnected(true);
+      setEverConnected(true);
     };
     c.onWebSocketClose = () => setConnected(false);
     c.onStompError = (frame) => console.error("STOMP error:", frame.headers["message"]);
@@ -30,5 +32,6 @@ export function useStomp(enabled: boolean) {
     };
   }, [enabled]);
 
-  return { client, connected };
+  // "reconnecting" = we were connected before and lost it; show a banner while it retries.
+  return { client, connected, reconnecting: everConnected && !connected };
 }

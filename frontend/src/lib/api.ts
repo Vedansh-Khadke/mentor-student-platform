@@ -1,6 +1,6 @@
 // One place that knows where the backend lives. Every REST call goes through here,
 // and this is where the JWT gets attached to each request.
-import { getToken } from "./auth";
+import { getToken, logout } from "./auth";
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
 
@@ -15,6 +15,17 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
+
+  // Logged-in request rejected with 401 = token expired (after 24 h) or invalid.
+  // Log out and send the user to the login page, then back here afterwards.
+  if (res.status === 401 && token) {
+    logout();
+    const here = window.location.pathname;
+    // A full page load on purpose: it also resets any open WebSocket and page state.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.href = `/login?next=${encodeURIComponent(here)}`;
+    throw new ApiError(401, "Your login expired. Please log in again.");
+  }
 
   if (!res.ok) {
     // Our backend sends {"error": "..."}; fall back to the status code.

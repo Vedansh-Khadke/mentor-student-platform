@@ -35,6 +35,8 @@ export function ChatPanel({ sessionId, myUserId, client, connected, readOnly }: 
       // Skip duplicates (e.g. history and live message arriving at the same time).
       setMessages((prev) => (prev.some((p) => p.id === m.id) ? prev : [...prev, m]));
     });
+    // After a (re)connect, reload the history to catch messages sent while we were offline.
+    apiGet<ChatMessage[]>(`/api/sessions/${sessionId}/messages`).then(setMessages).catch(() => {});
     return () => sub.unsubscribe();
   }, [client, connected, sessionId]);
 
