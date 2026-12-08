@@ -24,7 +24,7 @@ import com.mentor.platform.auth.JwtAuthFilter;
 /**
  * Who may call what.
  *  - Public: health check, signup, login
- *  - MENTOR only: /api/auth/mentor-only (and session creation in Step 3)
+ *  - MENTOR only: /api/auth/mentor-only, /api/sessions/create
  *  - Everything else: any logged-in user (valid JWT)
  */
 @Configuration
@@ -41,7 +41,7 @@ public class SecurityConfig {
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/health", "/api/auth/signup", "/api/auth/login", "/error").permitAll()
-                .requestMatchers("/api/auth/mentor-only").hasRole("MENTOR")
+                .requestMatchers("/api/auth/mentor-only", "/api/sessions/create").hasRole("MENTOR")
                 .anyRequest().authenticated())
             // No token / bad token -> 401 Unauthorized (instead of Spring's default 403).
             .exceptionHandling(ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))

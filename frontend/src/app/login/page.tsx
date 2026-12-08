@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { apiPost } from "@/lib/api";
-import { saveToken, type AuthResponse } from "@/lib/auth";
+import { afterLoginPath, saveToken, type AuthResponse } from "@/lib/auth";
 import { AuthCard, buttonClass, inputClass } from "@/components/AuthCard";
 
 export default function LoginPage() {
@@ -21,7 +21,7 @@ export default function LoginPage() {
     try {
       const res = await apiPost<AuthResponse>("/api/auth/login", { email, password });
       saveToken(res.token);
-      router.push("/dashboard");
+      router.push(afterLoginPath());
     } catch (err) {
       setError((err as Error).message);
     } finally {

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { apiPost } from "@/lib/api";
-import { saveToken, type AuthResponse, type Role } from "@/lib/auth";
+import { afterLoginPath, saveToken, type AuthResponse, type Role } from "@/lib/auth";
 import { AuthCard, buttonClass, inputClass } from "@/components/AuthCard";
 
 export default function SignupPage() {
@@ -23,7 +23,7 @@ export default function SignupPage() {
     try {
       const res = await apiPost<AuthResponse>("/api/auth/signup", { name, email, password, role });
       saveToken(res.token);
-      router.push("/dashboard");
+      router.push(afterLoginPath());
     } catch (err) {
       setError((err as Error).message);
     } finally {
