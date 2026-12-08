@@ -5,40 +5,63 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import com.mentor.platform.auth.JwtAuthFilter;
+
 /**
- * Temporary security setup for Step 1.
- * Only /api/health is public; everything else needs login. In Step 2 we add
- * the JWT filter and the /api/auth/** endpoints here.
+ * Who may call what.
+ *  - Public: health check, signup, login
+ *  - MENTOR only: /api/auth/mentor-only (and session creation in Step 3)
+ *  - Everything else: any logged-in user (valid JWT)
  */
 @Configuration
 public class SecurityConfig {
 
-    // Which website (origin) may call this API from the browser. Read from .env / environment.
     @Value("${app.frontend-url}")
     private String frontendUrl;
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtAuthFilter jwtAuthFilter) throws Exception {
         http
-            // CSRF protection is for cookie-based logins; we will use JWT headers instead.
             .csrf(csrf -> csrf.disable())
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-            // No server-side HTTP session: every request must prove who it is (JWT, Step 2).
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/health").permitAll()
-                .anyRequest().authenticated());
+                .requestMatchers("/api/health", "/api/auth/signup", "/api/auth/login", "/error").permitAll()
+                .requestMatchers("/api/auth/mentor-only").hasRole("MENTOR")
+                .anyRequest().authenticated())
+            // No token / bad token -> 401 Unauthorized (instead of Spring's default 403).
+            .exceptionHandling(ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+            // Our JWT filter runs before Spring's own login filter.
+            .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 
-    // CORS: the frontend runs on a different port/domain, so the browser asks permission first.
+    // BCrypt hashes passwords slowly on purpose, which makes stolen hashes hard to crack.
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+
+    // An empty user store stops Spring Boot from creating its default "user" + random password.
+    @Bean
+    public UserDetailsService userDetailsService() {
+        return new InMemoryUserDetailsManager();
+    }
+
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();

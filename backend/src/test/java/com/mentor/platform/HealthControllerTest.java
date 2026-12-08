@@ -28,6 +28,6 @@ class HealthControllerTest {
     @Test
     void otherEndpointsNeedLogin() throws Exception {
         mockMvc.perform(get("/api/sessions/123"))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 }
