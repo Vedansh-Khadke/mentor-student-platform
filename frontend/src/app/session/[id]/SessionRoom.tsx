@@ -4,15 +4,17 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { apiGet, apiPost } from "@/lib/api";
-import { getToken } from "@/lib/auth";
+import { getToken, type User } from "@/lib/auth";
 import { inviteLink, type Session } from "@/lib/sessions";
 import { StatusBadge } from "@/components/StatusBadge";
+import { CodeEditor } from "@/components/CodeEditor";
+import { useStomp } from "@/hooks/useStomp";
 
 /**
  * The session room: /session/{id}
  * Opening it = joining it. The backend decides what that means:
  * mentor -> just loads it, student -> becomes the session's student.
- * Editor, chat and video will be added here in Steps 4-6.
+ * Live updates and the editor use one WebSocket (STOMP) connection. Chat and video come in Steps 5-6.
  */
 export default function SessionRoom() {
   const { id } = useParams<{ id: string }>();
@@ -20,6 +22,7 @@ export default function SessionRoom() {
   const [session, setSession] = useState<Session | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [me, setMe] = useState<User | null>(null);
 
   // 1) Join on first load.
   useEffect(() => {
@@ -28,21 +31,22 @@ export default function SessionRoom() {
       router.replace(`/login?next=/session/${id}`);
       return;
     }
+    apiGet<User>("/api/auth/me").then(setMe).catch(() => {});
     apiPost<Session>("/api/sessions/join", { sessionId: id })
       .then(setSession)
       .catch((err: Error) => setError(err.message));
   }, [id, router]);
 
-  // 2) While waiting for the student, check every 3 seconds.
-  //    (Polling is a simple stand-in. In Step 4 the WebSocket will push updates instantly.)
-  const isWaiting = session?.status === "WAITING";
+  // 2) Open the WebSocket once we're in the session.
+  const { client, connected } = useStomp(session !== null);
+
+  // 3) Live session updates (student joined / session ended) pushed by the server.
+  //    This replaces the 3-second polling from Step 3.
   useEffect(() => {
-    if (!isWaiting) return;
-    const timer = setInterval(() => {
-      apiGet<Session>(`/api/sessions/${id}`).then(setSession).catch(() => {});
-    }, 3000);
-    return () => clearInterval(timer); // stop polling when leaving the page
-  }, [id, isWaiting]);
+    if (!client || !connected) return;
+    const sub = client.subscribe(`/topic/session/${id}/status`, (msg) => setSession(JSON.parse(msg.body)));
+    return () => sub.unsubscribe();
+  }, [client, connected, id]);
 
   async function copyLink() {
     await navigator.clipboard.writeText(inviteLink(id));
@@ -105,10 +109,13 @@ export default function SessionRoom() {
         <p className="rounded-md bg-zinc-100 p-3 text-sm text-zinc-700">This session has ended.</p>
       )}
 
-      {/* Placeholders for the next steps */}
+      {/* Editor + placeholders for the next steps */}
       <div className="grid flex-1 gap-4 md:grid-cols-3">
-        <div className="rounded-lg border-2 border-dashed border-zinc-300 p-4 text-zinc-400 md:col-span-2 dark:border-zinc-700">
-          Code editor (Step 4)
+        <div className="md:col-span-2">
+          {me && (
+            <CodeEditor sessionId={id} myUserId={me.id} client={client} connected={connected}
+              readOnly={session.status === "ENDED"} />
+          )}
         </div>
         <div className="flex flex-col gap-4">
           <div className="h-48 rounded-lg border-2 border-dashed border-zinc-300 p-4 text-zinc-400 dark:border-zinc-700">Video (Step 6)</div>
