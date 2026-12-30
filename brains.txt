@@ -1,0 +1,1047 @@
+MENTOR-STUDENT PLATFORM: EVERYTHING ABOUT THE PROJECT
+Written on 30 December 2026, from the code on the main branch.
+
+This file names settings only by their key (for example DB_PASSWORD). It never
+contains their values, because this file is on GitHub. Keep it that way.
+
+
+CONTENTS
+   1. Summary
+   2. Where everything is stored
+   3. How to run it on your computer
+   4. The big picture: the parts and how they talk
+   5. The whole pipeline, from start to end
+   6. The database
+   7. Security
+   8. Settings (environment variables)
+   9. Backend: every file and every function
+  10. Frontend: every file and every function
+  11. Tests: every test and what it proves
+  12. Every other file in the folder
+  13. The full list of API addresses and WebSocket channels
+  14. How the live site is deployed
+  15. Limits and things to know
+  16. How the project was built
+  17. Small dictionary
+
+
+================================================================================
+1. SUMMARY
+================================================================================
+
+This is a website where ONE mentor and ONE student meet in a private room. In the
+room they can:
+
+  - video call each other
+  - chat, with the history saved
+  - type in the same code editor and see each other's changes live
+  - press Run and both see the output (10 languages)
+
+How it is used:
+  1. A mentor signs up, creates a session and copies its invite link.
+  2. The student opens the link, signs up or logs in, and is in the room.
+     The room is then full. Nobody else can join.
+  3. They talk, chat, code and run code together.
+  4. Either of them ends the session. The code and chat can still be read later.
+
+What it is made of:
+  Frontend   Next.js 16.5.1, React 19.3.1, TypeScript, Tailwind CSS 4,
+             Monaco (the editor inside VS Code)
+  Backend    Java 21, Spring Boot 4.1.3 (web, security, JPA, WebSocket)
+  Database   PostgreSQL, hosted by Neon
+  Live link  WebSocket with STOMP messages (SockJS as a fallback)
+  Video      WebRTC, directly from browser to browser
+  Running    Compiler Explorer (godbolt.org) for Java, Python, C++, C, Go and SQL.
+  code       The browser itself for JavaScript, TypeScript, HTML and CSS.
+
+Where it is live:
+  Website    https://mentor-student-web.vercel.app                  (Vercel)
+  Backend    https://mentor-student-platform-1-dv1g.onrender.com    (Render)
+  Code       https://github.com/Vedansh-Khadke/mentor-student-platform
+
+Everything runs on free plans.
+
+
+================================================================================
+2. WHERE EVERYTHING IS STORED
+================================================================================
+
+THE CODE
+  On your computer:
+    C:\Users\vedkh\Downloads\SpringEcom\mentor-student-platform
+  On GitHub: the same files, except the private and generated ones listed below.
+  GitHub is the copy that Render and Vercel build the live site from.
+
+  The folder next to it, C:\Users\vedkh\Downloads\SpringEcom\SpringEcom, is not
+  part of this project. Nothing here uses it.
+
+ONLY ON YOUR COMPUTER (git ignores these, so they are not on GitHub)
+  backend\.env             your database login and token secret. If you lose this
+                           file, you must fill it in again from Neon.
+  backend\target\          compiled Java. Can be deleted; Maven makes it again.
+  frontend\node_modules\   downloaded libraries. "npm install" makes it again.
+  frontend\.next\          Next.js build files. Made again on every start.
+  frontend\next-env.d.ts   made by Next.js.
+  .idea\                   your IntelliJ settings for this project.
+
+OUTSIDE THE FOLDER, ON YOUR COMPUTER
+  C:\Users\vedkh\.m2       Java libraries that Maven downloaded. Shared by all
+                           your Java projects. Can be downloaded again.
+
+THE APP'S DATA (not files in the folder)
+  Accounts, sessions, chat messages, saved code
+                           PostgreSQL database at Neon. backend\.env says which one.
+  Newest editor code       in the backend's memory first, then in the database
+                           within about 5 seconds
+  Who is online            only in the backend's memory. Gone after a restart.
+  Login token              in each person's browser (localStorage, key "token")
+  Program output           nowhere. It is sent to both browsers and not saved.
+  Video and sound          nowhere. Never recorded, and never passes our server.
+  Live site's settings     Render (backend) and Vercel (frontend) dashboards
+
+IMPORTANT: DEPLOY.md tells you to give Render the same database values as your
+backend\.env. If you did that, your computer and the live site share ONE database:
+an account you create while testing at home also exists on the live site.
+
+
+================================================================================
+3. HOW TO RUN IT ON YOUR COMPUTER
+================================================================================
+
+You need Java 21, Node.js 20.9 or newer, and a filled-in backend\.env.
+
+IN VS CODE
+  1. File > Open Folder > mentor-student-platform (the whole folder, not only
+     backend or frontend).
+  2. Only the first time: Terminal > New Terminal, then
+         cd frontend
+         npm install
+  3. Press Ctrl+Shift+B. Two terminals open: backend and frontend.
+  4. Wait for "Started PlatformApplication" and "Ready", then open
+         http://localhost:3000
+     The line under the buttons should say: Backend UP, database UP.
+  5. To stop: click each terminal and press Ctrl+C.
+
+  Changing frontend code: save the file and the browser updates by itself.
+  Changing backend code: stop the backend and start it again.
+
+  To use breakpoints in Java, press F5 ("Debug backend") instead of starting the
+  backend with Ctrl+Shift+B, and start only the frontend with
+  Terminal > Run Task > Frontend (port 3000).
+
+IN INTELLIJ
+  Run PlatformApplication with the green arrow. In IntelliJ's terminal:
+  cd frontend, then npm run dev.
+
+IN ANY TERMINAL (use two)
+  cd backend       then  .\mvnw.cmd spring-boot:run
+  cd frontend      then  npm run dev
+
+TO TRY BOTH ROLES ON ONE COMPUTER
+  Use a normal window for the mentor and a private (incognito) window for the
+  student. Two normal tabs share one login, because the token is in localStorage.
+
+IF SOMETHING GOES WRONG
+  "Port 8080 was already in use"   The backend already runs somewhere, for example
+                                   in IntelliJ. Stop that one first.
+  Port 3000 is in use              Next.js picks another port such as 3001. The
+                                   backend then refuses the site, because
+                                   FRONTEND_URL says 3000. Free port 3000 instead.
+  "Backend not reachable"          The backend is not started, or still starting.
+  Error about DB_URL or JWT_SECRET backend\.env is missing or not filled in.
+  Database DOWN                    Wrong database values, or no internet.
+
+
+================================================================================
+4. THE BIG PICTURE: THE PARTS AND HOW THEY TALK
+================================================================================
+
+   Mentor's browser                                      Student's browser
+   (Next.js pages)  <======= WebRTC: video, sound =====>  (Next.js pages)
+         |                                                      |
+         |  1. REST (HTTP): one question, one answer            |
+         |  2. WebSocket (STOMP): live messages, both ways      |
+         +--------------------------+---------------------------+
+                                    |
+                          Spring Boot backend (8080)
+                            |                    |
+                       PostgreSQL           Compiler Explorer
+                         (Neon)              (godbolt.org)
+
+There are three kinds of connection:
+
+  REST       For things done once: sign up, log in, create, join and end a
+             session, load the saved code and chat, press Run.
+  WebSocket  One connection per open room. It stays open, so the server can push
+             news to the browser: typing, chat, who is online, run results, and
+             the setup messages for video.
+  WebRTC     Only for video and sound, straight between the two browsers.
+
+STOMP adds addresses to WebSocket messages. A browser SENDS to an address that
+starts with /app, and a Java method handles it. The server BROADCASTS to an
+address that starts with /topic, and everyone subscribed to it gets the message.
+Each session has its own addresses, because the session id is part of them.
+
+How the backend code is layered (this is the usual Spring way):
+
+  Controller   receives the request or message
+  Service      holds the rules ("only one student per session")
+  Repository   reads and writes the database
+  Entity       a Java class that is one row of a table
+  DTO          the shape of the JSON that goes in or out. It keeps private
+               fields, like the password hash, inside the server.
+
+
+================================================================================
+5. THE WHOLE PIPELINE, FROM START TO END
+================================================================================
+
+STEP 1. THE BACKEND STARTS
+  - PlatformApplication.main starts Spring Boot.
+  - Spring reads application.properties, which loads backend\.env. Real
+    environment variables (on Render) win over the file.
+  - Hibernate compares the Java entity classes with the database and creates
+    missing tables and columns (ddl-auto=update).
+  - JwtService stops the start if JWT_SECRET is shorter than 32 characters.
+  - The server listens on port 8080, or on PORT if the host sets it.
+  - Two timers start: saving code every 5 seconds, and the wake-up call every
+    5 minutes (which does nothing on your own computer).
+
+STEP 2. SOMEONE OPENS THE HOME PAGE
+  - app/page.tsx calls GET /api/health/db and shows the answer.
+  - If there is no answer after 4 seconds, it says the free server is waking up.
+
+STEP 3. SIGN UP
+  - signup/page.tsx sends name, email, password and role to POST /api/auth/signup.
+  - The annotations in SignupRequest check the input. Bad input gets a 400.
+  - AuthService.signup makes the email lower case, refuses an email that already
+    exists (409), hashes the password with BCrypt and saves the user.
+  - JwtService.createToken makes a signed token that works for 24 hours.
+  - The browser stores the token and goes to the dashboard, or back to the invite
+    link if the person came from one.
+
+STEP 4. LOG IN
+  - Same, with POST /api/auth/login. A wrong email and a wrong password give the
+    same message, so nobody can find out which emails have accounts.
+
+STEP 5. EVERY REQUEST AFTER THAT
+  - lib/api.ts adds "Authorization: Bearer <token>".
+  - JwtAuthFilter checks the token's signature and expiry, and tells Spring who
+    the user is. It does not need the database for that.
+  - SecurityConfig decides if this user may call this address.
+  - If the token has expired, the answer is 401. api.ts then removes the token and
+    sends the person to the login page, and back afterwards.
+
+STEP 6. THE MENTOR CREATES A SESSION
+  - dashboard/page.tsx sends the topic to POST /api/sessions/create (mentors only).
+  - SessionService.create saves a row with status WAITING and a random id.
+  - The browser opens /session/{id}. That address is also the invite link.
+
+STEP 7. OPENING THE ROOM = JOINING
+  - SessionRoom.tsx calls POST /api/sessions/join. SessionService.join decides:
+      the mentor of this session    -> just gets the session
+      a different mentor            -> 403, only students can join
+      the session has ended         -> 410 for a new student
+      the same student again        -> gets the session (a page refresh)
+      another student is in it      -> 409, already has a student
+      a new student, free place     -> becomes the student, status ACTIVE
+  - Note: the check for "same student" comes after the check for "ended". So a
+    student who reopens an ENDED session through this call gets the 410 message
+    "This session has ended", while its mentor can still open and read it.
+  - When a student joins, the new session is broadcast on .../status, so the
+    mentor's page changes from "Waiting" to "Active" without a refresh.
+
+STEP 8. THE LIVE CONNECTION OPENS
+  - useStomp opens one WebSocket to /ws. Browsers can't put a token in a WebSocket
+    request, so the token goes in the first STOMP message (CONNECT).
+  - StompAuthInterceptor checks the token, and on every SUBSCRIBE checks that the
+    user belongs to that session.
+  - The room subscribes to: presence, status, code, run, chat and signal.
+  - Subscribing to .../status marks the user as online (PresenceService), and the
+    list of online people goes to both.
+  - Both sides send a tiny "still here" message every 10 seconds. A dead connection
+    is noticed in about 20 seconds.
+
+STEP 9. TYPING IN THE SHARED EDITOR
+  - You type. CodeEditor waits 150 ms, then sends the WHOLE code and the language
+    to /app/session/{id}/code. That is at most about 7 messages a second.
+  - CodeSyncController checks: member of the session, session not ended, at most
+    100,000 characters, known language. It adds the sender's id itself.
+  - CodeService keeps the newest version in memory and marks it as "to save".
+  - The change is broadcast on /topic/session/{id}/code. Your own browser ignores
+    its own message. The other browser puts the code in its editor and keeps the
+    cursor and scroll position.
+  - Every 5 seconds the marked sessions are written to the database.
+  - If both type at the same moment, the last message wins.
+
+STEP 10. CHAT
+  - ChatPanel sends the text to /app/session/{id}/chat.
+  - ChatService checks it (member, not ended, not empty, at most 2000 characters),
+    saves it, and it is broadcast to both, including the sender.
+  - On opening the room, and after every reconnect, the history is loaded with
+    GET /api/sessions/{id}/messages.
+
+STEP 11. THE VIDEO CALL
+  - Each person presses "Join call". The browser asks for the camera and sends the
+    signal "ready". The mentor always makes the offer, so both never call at once:
+      student ready -> mentor sends "offer" -> student sends "answer"
+      If the student was there first, they answer the mentor's "ready" with their
+      own "ready", and then the mentor sends the offer.
+  - Both also send "ice" messages: possible network paths. The browsers try them
+    until one works.
+  - SignalingController only passes these messages on. The video goes directly from
+    browser to browser.
+  - "leave" is sent when someone hangs up or closes the tab.
+
+STEP 12. PRESSING RUN
+  Java, Python, C++, C, Go, SQL:
+  - useCodeRun sends code, language and input to POST /api/sessions/{id}/run.
+  - RunController allows one run at a time per session and broadcasts RUNNING.
+  - CodeRunner sends the code to Compiler Explorer, which runs it in a sandbox.
+  - The result (DONE), or a problem with the service (FAILED), is broadcast on
+    /topic/session/{id}/run and is also the answer to the request.
+  JavaScript, TypeScript, HTML, CSS:
+  - The backend sends the code back to both browsers as PREVIEW, and each browser
+    runs it itself in a sandboxed frame. TypeScript is turned into JavaScript in
+    the browser before it is sent.
+
+STEP 13. THE CONNECTION DROPS
+  - STOMP tries again every 3 seconds, with the token.
+  - The room shows "Connection lost, reconnecting".
+  - After reconnecting, the code and the chat are loaded again. The code is not
+    replaced if you have typing that was not sent yet. A person in a call sends
+    "ready" again.
+
+STEP 14. ENDING THE SESSION
+  - Either person presses "End session" -> POST /api/sessions/end.
+  - Status becomes ENDED, the code is saved at once and removed from memory, and
+    both pages are told.
+  - The editor and chat become read-only, and the call hangs up. The server also
+    refuses new code, chat, signals and runs.
+
+
+================================================================================
+6. THE DATABASE
+================================================================================
+
+Four tables. Hibernate creates them from the Java classes. All ids are random UUIDs.
+
+users                                  (user/User.java)
+  id              primary key
+  email           unique, saved in lower case
+  password_hash   BCrypt hash. The real password is never saved.
+  name
+  role            MENTOR or STUDENT
+  created_at
+
+sessions                               (session/Session.java)
+  id              primary key, also the last part of the invite link
+  title           the topic
+  mentor_id       -> users.id
+  student_id      -> users.id, empty until a student joins
+  status          WAITING, ACTIVE or ENDED
+  created_at, started_at, ended_at
+
+messages                               (message/ChatMessage.java)
+  id              primary key
+  session_id      -> sessions.id
+  sender_id       -> users.id
+  message         the text, at most 2000 characters
+  sent_at
+  Index idx_messages_session on (session_id, sent_at) makes loading a chat fast.
+
+code_snapshots                         (realtime/CodeSnapshot.java)
+  session_id      primary key, so there is one row per session. It holds the same
+                  id as sessions.id but is not a foreign key.
+  code            text
+  language
+  updated_at
+  Only the newest code is kept. There is no history of older versions.
+
+ddl-auto=update adds tables and columns but never removes or renames any. If you
+rename a field in Java, the old column stays in the database.
+
+
+================================================================================
+7. SECURITY
+================================================================================
+
+  Passwords      BCrypt hashes only. UserDto never contains the hash.
+  Login          A JWT: user id, email, role, start and end time, signed with
+                 JWT_SECRET. Changing anything in it breaks the signature.
+  No sessions    The server keeps no login state (STATELESS). Logging out means
+                 that the browser deletes its token.
+  Roles          Only a MENTOR can create a session. Only a STUDENT can join one
+                 made by someone else.
+  Membership     Every session address checks that you are its mentor or student.
+                 Strangers get 404, so they can't tell that the session exists.
+  WebSocket      Token checked on CONNECT, membership on SUBSCRIBE and again in
+                 every handler. The server sets senderId, so nobody can pretend to
+                 be the other person.
+  CORS           Only the sites in FRONTEND_URL may call the backend from a browser.
+  Running code   Never on our own server. Compiler Explorer runs it in a sandbox.
+                 Web code runs in an iframe with sandbox="allow-scripts", which
+                 can't read the login token.
+  Redirects      After login only addresses on our own site are allowed (?next=).
+  Secrets        Only in backend\.env and in Render. Git ignores .env files.
+  Limits         Code 100,000 characters, chat 2000, program input 10,000, signal
+                 20,000, one run at a time per session.
+
+
+================================================================================
+8. SETTINGS (ENVIRONMENT VARIABLES)
+================================================================================
+
+BACKEND (backend\.env at home, "Environment" on Render)
+  DB_URL                 database address, starting with jdbc:postgresql://
+  DB_USERNAME            database user
+  DB_PASSWORD            database password
+  JWT_SECRET             long random text that signs the login tokens. If it
+                         changes, everyone must log in again.
+  FRONTEND_URL           sites allowed to call the backend, separated by commas.
+                         "*" works as a wildcard. Without it: http://localhost:3000
+  PORT                   set by Render. Without it: 8080
+  RENDER_EXTERNAL_URL    set by Render itself. Empty at home, which turns the
+                         wake-up call off.
+  RUNNER_URL             optional, another Compiler Explorer. Without it:
+                         https://godbolt.org
+
+FRONTEND (frontend\.env.local at home, "Environment Variables" on Vercel)
+  NEXT_PUBLIC_API_URL    address of the backend. Without it: http://localhost:8080,
+                         so you don't need this file at home.
+  NEXT_PUBLIC_TURN_CREDENTIALS_URL
+                         optional, a TURN server for strict networks.
+  Anything that starts with NEXT_PUBLIC_ can be read by every visitor. On Vercel, a
+  change only works after a new deploy.
+
+
+================================================================================
+9. BACKEND: EVERY FILE AND EVERY FUNCTION
+================================================================================
+
+All paths start at backend/src/main/java/com/mentor/platform/
+
+--- PlatformApplication.java
+The start of the backend.
+  main(args)      Starts Spring Boot. Spring then finds all the classes below by
+                  itself. @EnableScheduling turns on the timers.
+
+--- FOLDER auth: accounts and tokens ------------------------------------------
+
+AuthController.java       The addresses under /api/auth.
+  signup(request)         POST /signup. Checks the input, calls AuthService.signup,
+                          answers 201 with token and user.
+  login(request)          POST /login. Answers with token and user.
+  me(user)                GET /me. Who does this token belong to?
+  mentorOnly(user)        GET /mentor-only. A small demo of the role check.
+                          Students get 403.
+
+AuthService.java          The rules for accounts.
+  signup(req)             Cleans the email, refuses a used one (409), hashes the
+                          password, saves the user, makes a token.
+  login(req)              Finds the user and compares the password with the hash.
+                          401 "Wrong email or password" if either is wrong.
+  me(authUser)            Loads the user from the database. 401 if the account is
+                          gone.
+
+AuthUser.java             A record (id, email, role): who is calling. Built from the
+                          token and handed to the controllers.
+
+JwtAuthFilter.java        Runs before every HTTP request.
+  doFilterInternal(...)   Reads the Authorization header. With a valid token it
+                          tells Spring who the user is and gives them ROLE_MENTOR
+                          or ROLE_STUDENT. With a bad token it does nothing, and
+                          Spring refuses the request later if a login is needed.
+
+JwtService.java           Makes and checks tokens.
+  JwtService(...)         Builds the signing key. Refuses a secret under 32
+                          characters.
+  createToken(user)       Puts id, email, role and the end time in a token and
+                          signs it.
+  parseToken(token)       Checks signature and end time and returns an AuthUser.
+                          Throws an error if the token is fake or expired.
+
+dto/AuthResponse.java     Answer to signup and login: token and user.
+dto/LoginRequest.java     Email and password. Both needed.
+dto/SignupRequest.java    Name (max 80), email, password (8 to 100), role.
+dto/UserDto.java          The public part of a user.
+  from(user)              Copies id, name, email and role. Not the hash.
+
+--- FOLDER user: the users table ----------------------------------------------
+
+User.java                 One row of "users". Lombok writes its getters and setters.
+Role.java                 MENTOR, STUDENT.
+UserRepository.java       Database access. Spring writes the SQL from the names.
+  findByEmail(email)      The user with this email, if there is one.
+  existsByEmail(email)    Is this email already used?
+
+--- FOLDER session: the rooms -------------------------------------------------
+
+Session.java              One row of "sessions".
+  isParticipant(userId)   Is this user the mentor or the student?
+
+SessionStatus.java        WAITING -> ACTIVE -> ENDED.
+
+SessionRepository.java
+  findByMentorIdOrStudentIdOrderByCreatedAtDesc(...)
+                          All sessions where I am mentor or student, newest first.
+
+SessionController.java    The addresses under /api/sessions.
+  create(me, req)         POST /create. Mentors only.
+  join(me, req)           POST /join.
+  end(me, req)            POST /end.
+  mine(me)                GET /mine. For the dashboard.
+  get(me, id)             GET /{id}. One session.
+
+SessionService.java       All the session rules. Each method is one database
+                          transaction: everything is saved or nothing is.
+  broadcast(dto)          Sends the changed session to both on .../status.
+  create(me, title)       Saves a new WAITING session.
+  join(me, sessionId)     The decision list in section 5, step 7.
+  end(me, sessionId)      Sets ENDED and the end time, saves the code, tells both.
+                          Ending twice changes nothing.
+  get(me, sessionId)      The session, for its two people only.
+  mine(me)                My sessions.
+  isParticipant(s, u)     Does the user belong to the session? Used for reading.
+  isOpenForParticipant(s, u)
+                          The same, and not ended. Used for every change.
+  participantName(s, u)   The person's name, shown as "Run by ...".
+  load(id)                The session, or 404.
+  loadAsParticipant(...)  The session, or 404 if you are not in it.
+  loadUser(me)            The user's row, or 401.
+
+dto/CreateSessionRequest.java   title: needed, max 120.
+dto/SessionIdRequest.java       sessionId: needed.
+dto/SessionDto.java             What the browser gets about a session.
+  from(s)                       Turns the row into this shape. student may be null.
+
+--- FOLDER message: the chat --------------------------------------------------
+
+ChatController.java
+  send(sessionId, req, principal)
+                          Handles /app/session/{id}/chat. What it returns is
+                          broadcast on /topic/session/{id}/chat.
+  history(me, id)         GET /api/sessions/{id}/messages.
+
+ChatService.java
+  send(sessionId, senderId, rawContent)
+                          Checks and saves the message, returns it for broadcast.
+  history(sessionId, userId)
+                          All messages, oldest first. 404 for strangers.
+
+ChatMessage.java          One row of "messages".
+ChatMessageRepository.java
+  findBySession_IdOrderBySentAtAsc(id)
+                          The messages of a session, oldest first.
+dto/SendChatRequest.java  What the browser sends: content.
+dto/ChatMessageDto.java   What the browser gets: id, sender, name, text, time.
+  from(m)                 Turns the row into this shape.
+
+--- FOLDER realtime: editor, online status, video setup, WebSocket login ------
+
+CodeSyncController.java   The shared editor.
+  syncCode(sessionId, incoming, principal)
+                          Handles /app/session/{id}/code. Checks the change, sets
+                          the sender, stores it, broadcasts it. An unknown
+                          language becomes java.
+  getCode(me, id)         GET /api/sessions/{id}/code. The newest code.
+
+CodeService.java          Newest code in memory, saved to the database a bit later.
+  update(sessionId, u)    Remembers the newest code and marks it "to save".
+  current(sessionId)      From memory, else from the database, else the Java
+                          "Hello, mentor!" example.
+  flushToDatabase()       Every 5 seconds: saves the marked sessions.
+  flushAndForget(id)      At the end of a session: saves now, frees the memory.
+
+CodeSnapshot.java         One row of "code_snapshots".
+CodeSnapshotRepository.java
+                          Database access. Only the built-in methods are used.
+
+PresenceController.java
+  online(me, id)          GET /api/sessions/{id}/presence. The frontend uses the
+                          live version on the WebSocket instead.
+
+PresenceService.java      Who has the room open?
+  onSubscribe(event)      Someone subscribed to .../status: mark them online.
+  onDisconnect(event)     A connection closed: mark them offline.
+  online(sessionId)       The ids of the people who are online. A person with two
+                          tabs counts once.
+  broadcast(sessionId)    Sends that list to the room.
+
+SignalingController.java
+  relay(sessionId, msg, principal)
+                          Passes a video setup message to the room after checking
+                          the member, the type and the size.
+
+StompAuthInterceptor.java The guard of the WebSocket.
+  preSend(message, channel)
+                          Looks at every incoming message. CONNECT needs a valid
+                          token. SUBSCRIBE needs membership of that session, or
+                          must be your own /user/queue/.
+
+WebSocketErrorAdvice.java
+  handleError(e)          If a WebSocket handler fails, sends the error text to the
+                          sender only, on /user/queue/errors. The website does not
+                          listen to that address yet.
+
+RealtimeUtils.java
+  authUser(principal)     Gets our AuthUser out of a WebSocket connection.
+
+dto/CodeUpdate.java       code, language, senderId.
+dto/SignalMessage.java    type (ready, offer, answer, ice, leave), data, senderId.
+
+--- FOLDER run: the Run button ------------------------------------------------
+
+RunController.java
+  run(me, id, req)        POST /api/sessions/{id}/run. Checks: member (404), not
+                          ended (410), known language (400), no other run going on
+                          (409). Then sends RUNNING and DONE or FAILED, or only
+                          PREVIEW for web languages. It always sends a final event,
+                          so nobody sees "Running..." forever.
+  broadcast(id, event)    Sends the event to both and returns it.
+
+CodeRunner.java           Talks to Compiler Explorer.
+  CodeRunner(...)         Sets up the connection: 10 seconds to connect, 75 seconds
+                          to wait for an answer.
+  supports(language)      Can this language run there?
+  run(language, code, stdin)
+                          Sends the code and turns the answer into a RunResult.
+                          Two tricks:
+                          - Java: removes "public" from top-level classes, because
+                            the service saves the file as example.java.
+                          - SQL: there is no SQL compiler, so it runs a small
+                            Python script (SQL_SCRIPT) that runs your SQL in an
+                            empty SQLite database and prints the rows.
+  text(node, field)       Joins the output lines, removes terminal color codes, and
+                          cuts output after 50,000 characters.
+  RunnerUnavailableException
+                          "The service has a problem", not "your code is wrong".
+  Compilers used: java2102, python312, g142 (C++), cg142 (C), gl1260 (Go).
+
+dto/RunRequest.java       code (needed, max 100,000), language, stdin (max 10,000).
+dto/RunResult.java        compiler output, output, error output, exit code, timedOut.
+dto/RunEvent.java         What both browsers get. States: RUNNING, DONE, PREVIEW,
+                          FAILED.
+
+--- FOLDER config: setup ------------------------------------------------------
+
+SecurityConfig.java
+  securityFilterChain(...)     Which addresses are open, which need a login, which
+                               need MENTOR. No token gives 401.
+  passwordEncoder()            BCrypt.
+  userDetailsService()         An empty list, so Spring doesn't create its own
+                               default user.
+  corsConfigurationSource()    Which websites may call the backend.
+
+WebSocketConfig.java
+  registerStompEndpoints(r)    Opens /ws, with SockJS as a fallback.
+  configureMessageBroker(r)    /topic and /queue for messages to browsers, /app for
+                               messages to Java, heartbeats every 10 seconds.
+  configureClientInboundChannel(r)
+                               Puts StompAuthInterceptor in front of everything.
+
+--- FOLDER common: used by everything -----------------------------------------
+
+GlobalExceptionHandler.java    Turns errors into {"error": "..."}.
+  handleStatus(e)              For errors we throw ourselves, such as 404 and 409.
+  handleValidation(e)          For bad input: lists each wrong field.
+
+HealthController.java
+  health()                     GET /api/health. "The server is up." Does not touch
+                               the database, so that Neon can sleep.
+  healthWithDatabase()         GET /api/health/db. Also tests the database.
+
+KeepAwakeJob.java              Render's free plan puts a server to sleep after 15
+                               quiet minutes.
+  ping()                       Every 5 minutes, visits the server's own public
+                               address (/api/health). Does nothing at home.
+
+--- backend/src/main/resources/application.properties
+All backend settings: where secrets come from, the port, the database, at most 5
+database connections (closed after 1 quiet minute so Neon can sleep), allowed
+websites, token lifetime (24 hours), wake-up call and code runner.
+
+
+================================================================================
+10. FRONTEND: EVERY FILE AND EVERY FUNCTION
+================================================================================
+
+All paths start at frontend/src/
+
+--- FOLDER app: the pages. The folder name is the address. --------------------
+
+layout.tsx                The frame around every page.
+  RootLayout              Sets the fonts (Schibsted Grotesk, JetBrains Mono), the
+                          language and the page title.
+
+globals.css               Tailwind, and the colors. Coral always means the mentor,
+                          aqua always means the student. Also the focus outline, and
+                          no animations for people who turned them off.
+
+page.tsx                  "/" the home page.
+  Home                    Shows the introduction and checks the backend once.
+
+login/page.tsx            "/login"
+  LoginPage               The form.
+  handleSubmit(e)         Logs in, stores the token, goes to the next page.
+
+signup/page.tsx           "/signup"
+  SignupPage              The form, with the choice Student or Mentor.
+  handleSubmit(e)         Creates the account, stores the token, goes on.
+
+dashboard/page.tsx        "/dashboard"
+  DashboardPage           Without a token you go to /login. Mentors see "Start a new
+                          session", students see "Join a session". Below it: your
+                          sessions.
+  loadSessions()          Loads your sessions.
+  handleCreate(e)         Mentor: creates a session and opens its room.
+  handleJoin(e)           Student: takes the id out of the pasted link and opens the
+                          room.
+  handleLogout()          Deletes the token and goes to /login.
+
+session/[id]/page.tsx     "/session/{id}"
+  SessionPage             Shows "Loading session..." and then SessionRoom.
+
+session/[id]/SessionRoom.tsx
+  SessionRoom             The room. Joins, opens the WebSocket, listens for status
+                          and presence, and shows editor, video and chat.
+  copyLink()              Copies the invite link. Says "Copied" for 2 seconds.
+  endSession()            Asks if you are sure, then ends the session.
+  Person                  A name with its color. The dot is filled when online.
+  Notice                  A white message bar, for example "Connection lost".
+
+favicon.ico               The small icon in the browser tab.
+
+--- FOLDER components: the parts of the pages ---------------------------------
+
+CodeEditor.tsx            The shared editor.
+  CodeEditor              Loads the saved code, shows Monaco, the language list and
+                          the Run button.
+  defineTheme(monaco)     The dark plum colors.
+  applyRemote(update)     Puts the other person's code in the editor and keeps your
+                          cursor. A flag stops it from being sent back.
+  send(code, lang)        Sends the code over the WebSocket.
+  handleChange()          Runs when you type. Plans one send within 150 ms.
+  handleLanguage(lang)    Changes the language for both. If nobody has written
+                          anything, it also shows that language's example.
+  handleRun()             Sends typing that is still waiting, then starts the run.
+  handleMount(...)        Remembers the editor and connects Ctrl+Enter to Run.
+
+RunPanel.tsx              Below the editor.
+  RunPanel                The tabs Output and Input. A new run opens Output.
+  Output                  Shows running, failed, preview, or the program's output
+                          with a line that says how it ended.
+  Preview                 The sandboxed frame for web languages.
+
+ChatPanel.tsx
+  ChatPanel               Loads the history, listens for new messages, skips
+                          doubles, scrolls to the newest one.
+  handleSend(e)           Sends your message. It appears when the server sends it
+                          back.
+
+VideoPanel.tsx            The video call.
+  VideoPanel              The two video pictures and the buttons.
+  send(type, data)        Sends a setup message.
+  closePeer()             Closes the connection to the other person.
+  createPeer()            Makes a new connection with your camera and microphone.
+  flushPendingIce(pc)     Uses network paths that arrived too early.
+  handleSignal(msg)       Reacts to ready, offer, answer, ice and leave.
+  joinCall()              Asks for camera and microphone, then sends "ready".
+  leaveCall()             Hangs up and turns the camera off.
+  toggle(kind)            Microphone or camera on and off.
+
+AuthCard.tsx
+  AuthCard                The layout of login and signup.
+  AuthSwitchLink          The link between them. Keeps ?next=, so an invited student
+                          still reaches the room.
+
+PairScene.tsx             The drawing on the home, login and signup pages.
+  PairScene               Mentor and student in front of one screen (SVG).
+  Cursor                  A cursor with a name in that drawing.
+
+StatusBadge.tsx
+  StatusBadge             The label Waiting, Active or Ended.
+
+ui.tsx                    Small shared parts: button styles, input style.
+  Field                   An input with its label.
+  Logo                    Two overlapping circles and the name.
+  Pair                    The first letters of mentor and student in circles.
+  initial(name)           The first letter, as a capital.
+  Icon                    Play, microphone and camera icons.
+
+--- FOLDER hooks: logic that components share ---------------------------------
+
+useStomp.ts
+  useStomp(enabled)       Opens one WebSocket for the room and closes it when you
+                          leave. Returns client, connected and reconnecting.
+
+useCodeRun.ts
+  useCodeRun(sessionId, client, connected)
+                          Keeps the latest run. Returns run, error, start, running.
+  receive(next)           Takes a run event. The result can arrive twice (WebSocket
+                          and request), and a late RUNNING never replaces a result.
+  start(code, language, stdin)
+                          Refuses empty code, turns TypeScript into JavaScript, and
+                          asks the backend to run it.
+
+--- FOLDER lib: helpers without anything visible ------------------------------
+
+api.ts                    Every REST call goes through here.
+  request(method, path, body)
+                          Adds the token, sends JSON, handles errors. A 401 with a
+                          token means "expired": log out and go to /login.
+  apiGet(path), apiPost(path, body)
+                          Short forms of request.
+  ApiError                An error that also has the status number.
+
+auth.ts                   The token in the browser.
+  getToken()              Reads it.
+  saveToken(token)        Stores it.
+  logout()                Deletes it.
+  afterLoginPath()        Where to go after login: ?next= if it is on our own site,
+                          else /dashboard.
+
+sessions.ts
+  inviteLink(id)          Makes the invite link.
+  extractSessionId(text)  Gets the id out of a link, or takes the id itself.
+
+stomp.ts
+  createStompClient()     The WebSocket client: sends the token, reconnects every
+                          3 seconds, heartbeats every 10 seconds.
+
+webrtc.ts
+  getIceServers()         Google's free STUN servers, plus the TURN servers if
+                          NEXT_PUBLIC_TURN_CREDENTIALS_URL is set.
+
+languages.ts              The 10 languages, each with an example that runs.
+  starterFor(id)          The example of one language. The Java one must be the same
+                          as DEFAULT_CODE in CodeService.java.
+
+preview.ts                Web languages in the browser.
+  previewPage(language, code)
+                          Builds the page for the sandboxed frame. CSS gets a sample
+                          page to style.
+  typescriptToJavascript(code)
+                          Removes the types with the library sucrase.
+  consolePage(code)       A page that runs JavaScript in a separate thread, prints
+                          its console output (max 2000 lines), and stops everything
+                          after 5 seconds. That line also shows for code that was
+                          already finished.
+
+
+================================================================================
+11. TESTS: EVERY TEST AND WHAT IT PROVES
+================================================================================
+
+27 tests in backend/src/test/java/com/mentor/platform/. All pass (30 Dec 2026).
+Run them with Terminal > Run Task > Backend tests in VS Code, or
+.\mvnw.cmd test in the backend folder.
+
+They use H2, a database in memory, so they never touch your real data. They need no
+.env. The frontend has no automatic tests, only the lint check (npm run lint).
+
+AuthControllerTest (5)
+  signupLoginAndMe               sign up, log in, read my account; no hash leaks
+  wrongPasswordIsRejected        401 with a clear message
+  duplicateEmailIsRejected       409
+  invalidSignupGives400          bad email and short password
+  rolesAreEnforced               student gets 403, fake token gets 401
+SessionControllerTest (6)
+  fullSessionFlow                create, join, join again, read, list, end
+  studentsCannotCreateSessions   403
+  secondStudentGetsSessionFull   409
+  endedSessionCannotBeJoined     410
+  strangersCannotSeeOrEndASession  404, and 403 for joining as another mentor
+  unknownSessionIs404
+CodeSyncWebSocketTest (3)
+  codeTypedByMentorReachesStudent  live typing, live status, saved code
+  connectWithoutTokenIsRefused
+  strangerCannotListenToASession
+ChatWebSocketTest (2)
+  chatMessagesAreBroadcastAndSaved
+  emptyMessageIsNotBroadcast
+SignalingWebSocketTest (2)
+  offerIsRelayedToTheOtherParticipant
+  unknownSignalTypeIsDropped
+PresenceWebSocketTest (1)
+  presenceGoesOnlineAndOffline
+RunControllerTest (5)            uses a small fake compiler, so it works offline
+  bothPeopleSeeTheRunAndItsOutput
+  compilerErrorsAreShownOnceAndWithoutColorCodes
+  webCodeIsSentBackAsPreviewWithoutTheCompiler
+  brokenCompilerServiceGivesAClearError
+  strangersEndedSessionsAndUnknownLanguagesAreRefused
+HealthControllerTest (3)
+  healthIsPublicAndSkipsDatabase
+  databaseHealthIsPublicAndReportsDatabase
+  otherEndpointsNeedLogin
+
+WebSocketTestSupport.java is not a test. It has helpers for the others: rest(),
+signup(role), post(...), connect(token) and subscribe(session, address).
+backend/src/test/resources/application.properties has the settings for tests.
+
+
+================================================================================
+12. EVERY OTHER FILE IN THE FOLDER
+================================================================================
+
+MAIN FOLDER
+  README.md            Short introduction and how to start.
+  DEPLOY.md            Step by step: putting it online for free.
+  brains.txt           This file.
+  pom.xml              Only points to backend, so that IntelliJ finds the Java part.
+  .gitignore           What git must not upload: secrets and generated files.
+  .vscode/tasks.json   The tasks "Dev server" (Ctrl+Shift+B), "Backend (port 8080)",
+                       "Frontend (port 3000)" and "Backend tests".
+  .vscode/launch.json  "Debug backend" (F5).
+  .vscode/extensions.json  Extensions that VS Code suggests for this project.
+
+BACKEND
+  pom.xml              Java version, libraries and how to build.
+  mvnw, mvnw.cmd       The Maven wrapper (Mac/Linux and Windows). It downloads
+                       Maven, so you don't have to install it.
+  .mvn/wrapper/maven-wrapper.properties   Which Maven version (3.9.11).
+  .env.example         Template for .env, without real values.
+  .env                 Your real values. Only on your computer.
+  Dockerfile           How Render builds and starts the backend: first compile with
+                       Maven, then a small image with only Java and app.jar.
+  .dockerignore        What Docker must not copy, such as .env and target.
+
+FRONTEND
+  package.json         Libraries and the commands dev, build, start and lint.
+  package-lock.json    The exact version of every library. Made by npm.
+  next.config.ts       Next.js settings: cached components, partial prefetching,
+                       and Tailwind for CSS files.
+  tsconfig.json        TypeScript settings. "@/..." means "src/...".
+  eslint.config.mjs    Rules for the lint check.
+  .env.example         Template for .env.local.
+  .gitignore           What git must not upload from this folder.
+  README.md            The standard text from create-next-app.
+  AGENTS.md            Notes for AI coding tools. Next.js writes it itself.
+  public/              file.svg, globe.svg, next.svg, vercel.svg, window.svg: sample
+                       pictures from create-next-app. Nothing uses them.
+
+FRONTEND LIBRARIES
+  @monaco-editor/react   the editor       @stomp/stompjs   live messages
+  sockjs-client          the fallback     sucrase          TypeScript to JavaScript
+BACKEND LIBRARIES
+  Spring Boot starters: webmvc, security, data-jpa, websocket, validation
+  jjwt (tokens), postgresql (database driver), lombok (writes getters and setters),
+  h2 (only for tests)
+
+
+================================================================================
+13. THE FULL LIST OF API ADDRESSES AND WEBSOCKET CHANNELS
+================================================================================
+
+REST                                   WHO              WHAT
+  GET  /api/health                     everyone         is the server up?
+  GET  /api/health/db                  everyone         server and database
+  POST /api/auth/signup                everyone         create an account
+  POST /api/auth/login                 everyone         log in
+  GET  /api/auth/me                    logged in        my account
+  GET  /api/auth/mentor-only           mentor           role check demo
+  POST /api/sessions/create            mentor           new session
+  POST /api/sessions/join              logged in        join a session
+  POST /api/sessions/end               its two people   end it
+  GET  /api/sessions/mine              logged in        my sessions
+  GET  /api/sessions/{id}              its two people   one session
+  GET  /api/sessions/{id}/code         its two people   newest code
+  GET  /api/sessions/{id}/messages     its two people   chat history
+  GET  /api/sessions/{id}/presence     its two people   who is online
+  POST /api/sessions/{id}/run          its two people   run code
+
+ERROR NUMBERS
+  400 bad input        401 not logged in     403 wrong role
+  404 not found, or not yours                409 already taken or already running
+  410 the session has ended
+
+WEBSOCKET at /ws
+  Browser sends to                     Server broadcasts to
+  /app/session/{id}/code               /topic/session/{id}/code
+  /app/session/{id}/chat               /topic/session/{id}/chat
+  /app/session/{id}/signal             /topic/session/{id}/signal
+  (nothing, the server sends it)       /topic/session/{id}/run
+  (nothing, the server sends it)       /topic/session/{id}/status
+  (nothing, the server sends it)       /topic/session/{id}/presence
+  (nothing, the server sends it)       /user/queue/errors   (only to you)
+
+
+================================================================================
+14. HOW THE LIVE SITE IS DEPLOYED
+================================================================================
+
+  Your computer --git push--> GitHub (main) --+--> Vercel builds frontend/
+                                              +--> Render builds backend/ with Docker
+
+  Both are meant to deploy by themselves after a push to main. If Render does not,
+  open the service on Render and press Manual Deploy > Deploy latest commit.
+  All the steps, with the values to fill in, are in DEPLOY.md.
+
+  FRONTEND_URL on Render must be the Vercel address.
+  NEXT_PUBLIC_API_URL on Vercel must be the Render address, without "/" at the end.
+
+
+================================================================================
+15. LIMITS AND THINGS TO KNOW
+================================================================================
+
+  - One backend server only. Live messages, online status and the newest code are in
+    its memory, so two servers would not see each other's rooms.
+  - A sudden stop of the backend can lose the last 5 seconds or so of typing.
+  - Last write wins: if both type at the same moment, one change can be lost. Google
+    Docs merges changes; this project doesn't.
+  - The student can't reopen an ended session (see section 5, step 7). The mentor can.
+  - Video can fail on strict college or office networks without a TURN server.
+  - Browsers allow the camera only on localhost and on https sites.
+  - Compiler Explorer is a free service from others and can be down. The code you run
+    is sent to it, so never put real passwords in the editor.
+  - Go takes 20 to 40 seconds to run. The others usually take 1 to 3.
+  - There is no "forgot password", no email check and no way to delete an account.
+  - Free plans have monthly limits. Keep only one free service on Render.
+
+
+================================================================================
+16. HOW THE PROJECT WAS BUILT
+================================================================================
+
+  8 December 2026
+    Step 1  Setup: Spring Boot, Next.js, database
+    Step 2  Accounts, tokens, roles
+    Step 3  Create, join and end sessions
+    Step 4  Shared editor
+    Step 5  Chat
+    Step 6  Video call
+    Step 7  Online status, heartbeats, reconnecting
+    Step 8  Putting it online
+  30 December 2026
+    New design and the Run button
+    Run button moved from Wandbox to Compiler Explorer
+    Wake-up call for the live backend
+    VS Code dev server, new README, this file
+
+
+================================================================================
+17. SMALL DICTIONARY
+================================================================================
+
+  API / REST    Addresses a program can call over HTTP to get or change data.
+  BCrypt        A slow way to scramble passwords, so stolen ones are hard to crack.
+  CORS          The browser rule for which websites may call a server.
+  DTO           The shape of data sent in or out.
+  Entity        A Java class that stands for a database table.
+  Hibernate/JPA Turns Java objects into database rows and back.
+  Hook          A React function whose name starts with "use".
+  ICE           The way browsers find a network path to each other.
+  JWT           A signed login token.
+  Maven         Downloads Java libraries and builds the backend.
+  npm           The same for the frontend.
+  Presence      Who is online now.
+  Sandbox       A closed place where code can't reach anything important.
+  SDP           The text with video settings that browsers exchange.
+  SockJS        Imitates a WebSocket on networks that block them.
+  STOMP         Adds addresses to WebSocket messages.
+  STUN / TURN   STUN tells a browser its public address. TURN passes the video on
+                when a direct path is impossible.
+  WebRTC        Video and sound directly between browsers.
+  WebSocket     A connection that stays open, so both sides can send at any time.

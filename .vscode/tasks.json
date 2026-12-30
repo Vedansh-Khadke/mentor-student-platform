@@ -1,0 +1,52 @@
+{
+  // Press Ctrl+Shift+B to start the whole app: the backend and the frontend, each in its own terminal.
+  // To stop it, click a terminal and press Ctrl+C.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Dev server",
+      "dependsOn": ["Backend (port 8080)", "Frontend (port 3000)"],
+      "dependsOrder": "parallel",
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Backend (port 8080)",
+      "type": "shell",
+      "command": "./mvnw spring-boot:run",
+      "options": { "cwd": "${workspaceFolder}/backend" },
+      // cmd.exe works on every Windows PC. PowerShell can refuse to run npm because of its script policy.
+      "windows": {
+        "command": ".\\mvnw.cmd spring-boot:run",
+        "options": { "cwd": "${workspaceFolder}/backend", "shell": { "executable": "cmd.exe", "args": ["/d", "/c"] } }
+      },
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "panel": "dedicated", "group": "dev" }
+    },
+    {
+      "label": "Frontend (port 3000)",
+      "type": "shell",
+      "command": "npm run dev",
+      "options": { "cwd": "${workspaceFolder}/frontend" },
+      "windows": {
+        "options": { "cwd": "${workspaceFolder}/frontend", "shell": { "executable": "cmd.exe", "args": ["/d", "/c"] } }
+      },
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "panel": "dedicated", "group": "dev" }
+    },
+    {
+      "label": "Backend tests",
+      "type": "shell",
+      "command": "./mvnw test",
+      "options": { "cwd": "${workspaceFolder}/backend" },
+      "windows": {
+        "command": ".\\mvnw.cmd test",
+        "options": { "cwd": "${workspaceFolder}/backend", "shell": { "executable": "cmd.exe", "args": ["/d", "/c"] } }
+      },
+      "group": "test",
+      "problemMatcher": []
+    }
+  ]
+}

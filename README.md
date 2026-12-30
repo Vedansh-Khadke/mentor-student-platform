@@ -2,6 +2,10 @@
 
 A web app where a mentor and a student join a private session to **video call**, **chat**, and **edit and run code together** in real time.
 
+**Live:** https://mentor-student-web.vercel.app
+
+Want every detail? [brains.txt](brains.txt) explains the whole pipeline, every file and every function.
+
 | Part | Tech |
 |---|---|
 | Frontend | Next.js 16 (React + TypeScript), Tailwind CSS, Monaco Editor |
@@ -14,12 +18,47 @@ A web app where a mentor and a student join a private session to **video call**,
 
 ```
 mentor-student-platform/
-├── pom.xml          # root aggregator so IntelliJ detects the backend
 ├── backend/         # Spring Boot API + WebSocket server (port 8080)
-└── frontend/        # Next.js app (port 3000)
+├── frontend/        # Next.js app (port 3000)
+├── .vscode/         # starts the dev server in VS Code
+├── pom.xml          # root aggregator so IntelliJ detects the backend
+├── brains.txt       # the whole project explained in detail
+└── DEPLOY.md        # how to put it online for free
 ```
 
-## Setup in IntelliJ IDEA
+## Run it in VS Code
+
+You need **Java 21** and **Node.js 20.9 or newer**.
+
+**Only the first time:**
+
+1. **File > Open Folder** and choose `mentor-student-platform` (the whole folder, not only `backend` or `frontend`). If VS Code offers to install the recommended extensions, accept.
+2. Copy `backend/.env.example` to `backend/.env` and fill in your Neon database values and a `JWT_SECRET`. Skip this if `backend/.env` already exists. Git ignores this file.
+3. Open **Terminal > New Terminal** and install the frontend's libraries:
+   ```
+   cd frontend
+   npm install
+   ```
+
+**Every time:**
+
+1. Press **Ctrl+Shift+B**. Two terminals open, one for the backend and one for the frontend.
+2. Wait until the backend says `Started PlatformApplication` and the frontend says `Ready`.
+3. Open http://localhost:3000. It should show "Backend UP, database UP".
+4. To stop, click each terminal and press **Ctrl+C**.
+
+Frontend changes show up when you save. After a backend change, stop the backend and start it again.
+
+**Other tasks** are under **Terminal > Run Task**: only the backend, only the frontend, or the backend tests.
+**Breakpoints in Java:** press **F5** to start the backend with the debugger, and run only the frontend task next to it.
+
+**Good to know**
+
+- Stop the backend in IntelliJ before you start it in VS Code. Only one program can use port 8080.
+- To try both roles on one computer, log in as the mentor in a normal window and as the student in a private window.
+- If your `backend/.env` has the same database as the live site, accounts and sessions you create locally also appear there.
+
+## Run it in IntelliJ IDEA
 
 1. **Open** the repo folder (`mentor-student-platform`) with File > Open. IntelliJ detects the Maven project from the root `pom.xml` and downloads dependencies.
 2. **Project SDK:** File > Project Structure > Project > SDK = Java 21.
@@ -30,11 +69,10 @@ mentor-student-platform/
 6. **Frontend:** open IntelliJ's Terminal (Alt+F12):
    ```
    cd frontend
-   copy .env.example .env.local
    npm install
    npm run dev
    ```
-   Open http://localhost:3000. It should show Backend UP and Database UP.
+   Open http://localhost:3000. It should show "Backend UP, database UP".
 
 ## Video call notes
 
@@ -51,13 +89,31 @@ mentor-student-platform/
 - **Why not run it on our own backend?** The code could read our database password or loop forever. Compiler Explorer runs it in a sandbox. This also means the code is sent to godbolt.org, so don't put real passwords in it.
 - Compiler Explorer is a free community service with no uptime promise. If it is down, the output panel says so and the rest of the room keeps working.
 
-## Without IntelliJ
+## Run it in any terminal
+
+Use two terminals. On Mac or Linux, write `./mvnw` instead of `.\mvnw.cmd`.
 
 ```
 cd backend
-mvnw.cmd spring-boot:run      # Windows   (./mvnw spring-boot:run on Mac/Linux)
-mvnw.cmd test                 # run tests (uses an in-memory H2 database)
+.\mvnw.cmd spring-boot:run
 ```
+
+```
+cd frontend
+npm run dev
+```
+
+Backend tests (they use an in-memory H2 database, not your real one): `.\mvnw.cmd test` in `backend`.
+
+## Where things are stored
+
+| What | Where |
+|---|---|
+| Code | this folder, and GitHub |
+| Secrets | `backend/.env` (never on GitHub), and Render's settings for the live site |
+| Accounts, sessions, chat, saved code | the PostgreSQL database at Neon |
+| Login token | each person's browser |
+| Video | nowhere, it is never recorded |
 
 ## Build plan
 
@@ -70,7 +126,7 @@ mvnw.cmd test                 # run tests (uses an in-memory H2 database)
 7. ✅ Integration and reconnect handling
 8. ✅ Deployment (Render + Vercel + Neon, all free): see [DEPLOY.md](DEPLOY.md)
 
-## API so far
+## API
 
 | Method | Path | Who | What |
 |---|---|---|---|
@@ -85,7 +141,6 @@ mvnw.cmd test                 # run tests (uses an in-memory H2 database)
 | POST | `/api/sessions/end` | participant | `{sessionId}` → ENDED |
 | GET | `/api/sessions/{id}` | participant | session details |
 | GET | `/api/sessions/mine` | logged in | my sessions, newest first |
-
 | GET | `/api/sessions/{id}/code` | participant | latest editor code + language |
 | GET | `/api/sessions/{id}/messages` | participant | chat history, oldest first |
 | GET | `/api/sessions/{id}/presence` | participant | `{online: [userIds]}` |

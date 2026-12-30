@@ -1,0 +1,4 @@
+{
+  // VS Code offers to install these when you open the folder.
+  "recommendations": ["vscjava.vscode-java-pack", "dbaeumer.vscode-eslint", "bradlc.vscode-tailwindcss"]
+}

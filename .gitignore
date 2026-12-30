@@ -5,10 +5,13 @@
 **/.env.local
 !**/.env.example
 
-# IntelliJ IDEA / VS Code
+# IntelliJ IDEA / VS Code (the three shared files start the dev server)
 .idea/
 *.iml
-.vscode/
+.vscode/*
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
 
 # Java / Maven
 backend/target/

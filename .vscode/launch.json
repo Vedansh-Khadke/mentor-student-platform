@@ -1,0 +1,16 @@
+{
+  // Press F5 to start the backend with the debugger, so breakpoints in the Java code work.
+  // Start the frontend next to it with Terminal > Run Task > "Frontend (port 3000)".
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug backend",
+      "type": "java",
+      "request": "launch",
+      "mainClass": "com.mentor.platform.PlatformApplication",
+      "projectName": "platform",
+      "cwd": "${workspaceFolder}/backend",
+      "console": "integratedTerminal"
+    }
+  ]
+}
