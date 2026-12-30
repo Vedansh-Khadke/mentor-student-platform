@@ -125,6 +125,14 @@ public class SessionService {
                 .orElse(false);
     }
 
+    /** The display name of the mentor or student of this session. */
+    @Transactional(readOnly = true)
+    public String participantName(UUID sessionId, UUID userId) {
+        Session s = load(sessionId);
+        User user = s.getMentor().getId().equals(userId) ? s.getMentor() : s.getStudent();
+        return user.getName();
+    }
+
     private Session load(UUID id) {
         return sessions.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Session not found"));

@@ -10,6 +10,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { CodeEditor } from "@/components/CodeEditor";
 import { ChatPanel } from "@/components/ChatPanel";
 import { VideoPanel } from "@/components/VideoPanel";
+import { lightButton, outlineButton } from "@/components/ui";
 import { useStomp } from "@/hooks/useStomp";
 
 /**
@@ -57,13 +58,6 @@ export default function SessionRoom() {
     };
   }, [client, connected, id]);
 
-  // Small green/grey dot next to a name.
-  const dot = (userId?: string) =>
-    userId && (
-      <span title={online.includes(userId) ? "online" : "offline"}
-        className={`ml-1 inline-block h-2 w-2 rounded-full ${online.includes(userId) ? "bg-green-500" : "bg-zinc-400"}`} />
-    );
-
   async function copyLink() {
     await navigator.clipboard.writeText(inviteLink(id));
     setCopied(true);
@@ -81,77 +75,72 @@ export default function SessionRoom() {
 
   if (error) {
     return (
-      <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 p-8">
-        <p className="text-red-600">{error}</p>
-        <Link href="/dashboard" className="text-blue-600 underline">Back to dashboard</Link>
+      <main className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-plum p-8 text-center text-white">
+        <h1 className="text-3xl font-bold">{error}</h1>
+        <Link href="/dashboard" className={lightButton}>Back to dashboard</Link>
       </main>
     );
   }
-  if (!session) return <main className="p-8">Joining session…</main>;
+  if (!session) return <main className="min-h-dvh bg-plum p-8 text-haze">Joining session…</main>;
+
+  const ended = session.status === "ENDED";
+  const room = { sessionId: id, client, connected, readOnly: ended };
 
   return (
-    <main className="flex min-h-screen flex-col gap-4 p-6">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-4 dark:border-zinc-800">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl font-semibold">{session.title}</h1>
+    // On a laptop the room fills the window exactly; on a phone the parts stack and scroll.
+    <main className="flex min-h-dvh flex-col gap-3 bg-plum p-3 text-white [color-scheme:dark] lg:h-dvh">
+      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1">
+          <h1 className="flex min-w-0 items-center gap-3 text-xl font-bold">
+            <span className="truncate">{session.title}</span>
             <StatusBadge status={session.status} />
-          </div>
-          <p className="text-sm text-zinc-500">
-            Mentor: {session.mentor.name}{dot(session.mentor.id)} · Student:{" "}
-            {session.student ? <>{session.student.name}{dot(session.student.id)}</> : "waiting to join…"}
-          </p>
+          </h1>
+          <Person name={session.mentor.name} role="Mentor" color="bg-mentor" online={online.includes(session.mentor.id)} />
+          {session.student ? (
+            <Person name={session.student.name} role="Student" color="bg-student" online={online.includes(session.student.id)} />
+          ) : (
+            <span className="text-sm text-haze">Waiting for a student</span>
+          )}
         </div>
-        <div className="flex gap-2">
-          {session.status !== "ENDED" && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <Link href="/dashboard" className={`${outlineButton} px-3!`}>Dashboard</Link>
+          {!ended && (
             <>
-              <button onClick={copyLink} className="rounded-md border px-3 py-1.5 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-900">
-                {copied ? "Copied!" : "Copy invite link"}
-              </button>
-              <button onClick={endSession} className="rounded-md bg-red-600 px-3 py-1.5 text-sm text-white hover:bg-red-700">
-                End session
-              </button>
+              <button onClick={copyLink} className={`${outlineButton} px-3!`}>{copied ? "Copied" : "Copy invite link"}</button>
+              <button onClick={endSession} className={`${outlineButton} border-danger-soft! px-3! text-danger-soft!`}>End session</button>
             </>
           )}
-          <Link href="/dashboard" className="rounded-md px-3 py-1.5 text-sm underline">Dashboard</Link>
         </div>
       </header>
 
-      {reconnecting && session.status !== "ENDED" && (
-        <p className="rounded-md bg-amber-100 p-3 text-sm text-amber-900">
-          Connection lost. Reconnecting… (your code and messages will catch up automatically)
-        </p>
-      )}
-      {session.status === "WAITING" && (
-        <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">
-          Send the invite link to your student. This page updates when they join.
-        </p>
-      )}
-      {session.status === "ENDED" && (
-        <p className="rounded-md bg-zinc-100 p-3 text-sm text-zinc-700">This session has ended.</p>
-      )}
+      {reconnecting && !ended && <Notice>Connection lost, reconnecting. Your code and messages will catch up automatically.</Notice>}
+      {session.status === "WAITING" && <Notice>Send the invite link to your student. This page updates when they join.</Notice>}
+      {ended && <Notice>This session has ended. You can still read the code and the chat.</Notice>}
 
-      {/* Editor on the left; video and chat on the right */}
-      <div className="grid flex-1 gap-4 md:grid-cols-3">
-        <div className="md:col-span-2">
-          {me && (
-            <CodeEditor sessionId={id} myUserId={me.id} client={client} connected={connected}
-              readOnly={session.status === "ENDED"} />
-          )}
-        </div>
-        <div className="flex flex-col gap-4">
-          {me && (
-            <VideoPanel sessionId={id} myUserId={me.id} isMentor={me.id === session.mentor.id}
-              client={client} connected={connected} readOnly={session.status === "ENDED"} />
-          )}
-          <div className="flex-1">
-            {me && (
-              <ChatPanel sessionId={id} myUserId={me.id} client={client} connected={connected}
-                readOnly={session.status === "ENDED"} />
-            )}
+      {/* Editor and output on the left; video and chat on the right */}
+      {me && (
+        <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <CodeEditor {...room} myUserId={me.id} mentorId={session.mentor.id} />
+          <div className="flex min-h-0 min-w-0 flex-col gap-3">
+            <VideoPanel {...room} myUserId={me.id} isMentor={me.id === session.mentor.id} />
+            <ChatPanel {...room} myUserId={me.id} mentorId={session.mentor.id} />
           </div>
         </div>
-      </div>
+      )}
     </main>
   );
+}
+
+/** A name with that person's colour. The dot is filled while they have the room open. */
+function Person({ name, role, color, online }: { name: string; role: string; color: string; online: boolean }) {
+  return (
+    <span className="flex items-center gap-2 text-sm" title={`${role}, ${online ? "online" : "offline"}`}>
+      <span className={`h-3 w-3 rounded-full ${online ? color : "border-2 border-haze"}`} />
+      <span className={online ? "" : "text-haze"}>{name}<span className="sr-only"> ({role}, {online ? "online" : "offline"})</span></span>
+    </span>
+  );
+}
+
+function Notice({ children }: { children: React.ReactNode }) {
+  return <p role="status" className="rounded-lg bg-white px-4 py-2.5 text-sm font-medium text-plum">{children}</p>;
 }

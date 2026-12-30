@@ -1,11 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { apiPost } from "@/lib/api";
 import { afterLoginPath, saveToken, type AuthResponse } from "@/lib/auth";
-import { AuthCard, buttonClass, inputClass } from "@/components/AuthCard";
+import { AuthCard, AuthSwitchLink } from "@/components/AuthCard";
+import { darkButton, Field } from "@/components/ui";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -31,15 +31,13 @@ export default function LoginPage() {
 
   return (
     <AuthCard title="Log in">
-      <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-        <input className={inputClass} type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        <input className={inputClass} type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-        {error && <p className="text-sm text-red-600">{error}</p>}
-        <button className={buttonClass} disabled={loading}>{loading ? "Logging in…" : "Log in"}</button>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <Field label="Email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        <Field label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        {error && <p role="alert" className="text-danger">{error}</p>}
+        <button className={`${darkButton} mt-2`} disabled={loading}>{loading ? "Logging in…" : "Log in"}</button>
       </form>
-      <p className="text-sm">
-        New here? <Link className="text-blue-600 underline" href="/signup">Create an account</Link>
-      </p>
+      <p>New here? <AuthSwitchLink href="/signup">Create an account</AuthSwitchLink></p>
     </AuthCard>
   );
 }

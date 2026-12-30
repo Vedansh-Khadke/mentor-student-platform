@@ -3,6 +3,7 @@
 import type { Client } from "@stomp/stompjs";
 import { useEffect, useRef, useState } from "react";
 import { getIceServers } from "@/lib/webrtc";
+import { Icon, lightButton, outlineButton } from "./ui";
 
 type Signal = { type: "ready" | "offer" | "answer" | "ice" | "leave"; data?: unknown; senderId: string };
 
@@ -194,37 +195,37 @@ export function VideoPanel({ sessionId, myUserId, isMentor, client, connected, r
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const btn = "rounded-md border border-zinc-300 px-2.5 py-1 text-xs hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900";
+  const btn = `${outlineButton} px-3! text-sm`;
 
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-zinc-200 p-2 dark:border-zinc-800">
-      <div className="relative aspect-video overflow-hidden rounded-md bg-zinc-900">
-        <video ref={remoteVideo} autoPlay playsInline className="h-full w-full object-cover" data-testid="remote-video" />
+    <section aria-label="Video call" className="flex flex-col gap-3 rounded-xl bg-plum-panel p-3">
+      <div className="relative aspect-video overflow-hidden rounded-lg bg-plum-deep">
+        {/* The frame colour shows who you see: coral = mentor, aqua = student */}
+        <video ref={remoteVideo} autoPlay playsInline data-testid="remote-video"
+          className={`h-full w-full rounded-lg object-cover ${remoteOn ? `border-3 ${isMentor ? "border-student" : "border-mentor"}` : ""}`} />
         {!remoteOn && (
-          <div className="absolute inset-0 flex items-center justify-center text-sm text-zinc-400">
-            {inCall ? "Waiting for the other person to join the call…" : "Video call"}
+          <div className="absolute inset-0 flex items-center justify-center px-6 pb-4 text-center text-sm text-haze">
+            {inCall ? "Waiting for the other person to join the call" : "Join the call to turn on your camera"}
           </div>
         )}
         {/* My own camera, small in the corner. muted = don't play my own voice back to me. */}
         <video ref={localVideo} autoPlay playsInline muted
-          className={`absolute bottom-2 right-2 w-1/3 rounded border border-zinc-700 bg-black ${inCall ? "" : "hidden"}`} />
+          className={`absolute right-3 bottom-3 w-1/4 rounded-md border-2 bg-black ${isMentor ? "border-mentor" : "border-student"} ${inCall ? "" : "hidden"}`} />
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {!inCall ? (
-          <button onClick={joinCall} disabled={!connected || readOnly}
-            className="rounded-md bg-green-600 px-3 py-1 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50">
-            Join call
+          <button onClick={joinCall} disabled={!connected || readOnly} className={`${lightButton} w-full`}>
+            <Icon name="camera" /> Join call
           </button>
         ) : (
           <>
-            <button onClick={() => toggle("audio")} className={btn}>{micOn ? "🎙️ Mute" : "🔇 Unmute"}</button>
-            <button onClick={() => toggle("video")} className={btn}>{camOn ? "📷 Camera off" : "📷 Camera on"}</button>
-            <button onClick={leaveCall} className="rounded-md bg-red-600 px-3 py-1 text-xs text-white hover:bg-red-700">Hang up</button>
+            <button onClick={() => toggle("audio")} className={btn}><Icon name={micOn ? "mic" : "micOff"} />{micOn ? "Mute" : "Unmute"}</button>
+            <button onClick={() => toggle("video")} className={btn}><Icon name={camOn ? "camera" : "cameraOff"} />{camOn ? "Stop video" : "Start video"}</button>
+            <button onClick={leaveCall} className={`${btn} ml-auto border-danger-soft! text-danger-soft!`}>Hang up</button>
           </>
         )}
-        {inCall && <span className={`text-xs ${remoteOn ? "text-green-600" : "text-zinc-500"}`}>{remoteOn ? "● Connected" : "Connecting…"}</span>}
       </div>
-      {error && <p className="text-xs text-red-600">{error}</p>}
-    </div>
+      {error && <p role="alert" className="text-sm text-danger-soft">{error}</p>}
+    </section>
   );
 }

@@ -3,12 +3,14 @@
 import type { Client } from "@stomp/stompjs";
 import { useEffect, useRef, useState } from "react";
 import { apiGet } from "@/lib/api";
+import { lightButton } from "./ui";
 
 type ChatMessage = { id: string; senderId: string; senderName: string; content: string; sentAt: string };
 
 type Props = {
   sessionId: string;
   myUserId: string;
+  mentorId: string;
   client: Client | null;
   connected: boolean;
   readOnly: boolean;
@@ -19,10 +21,10 @@ type Props = {
  * 1) load old messages over REST   2) listen for new ones on the WebSocket
  * 3) send with /app/session/{id}/chat (the server saves it, then broadcasts it to both of you)
  */
-export function ChatPanel({ sessionId, myUserId, client, connected, readOnly }: Props) {
+export function ChatPanel({ sessionId, myUserId, mentorId, client, connected, readOnly }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState("");
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     apiGet<ChatMessage[]>(`/api/sessions/${sessionId}/messages`).then(setMessages).catch(() => {});
@@ -42,7 +44,8 @@ export function ChatPanel({ sessionId, myUserId, client, connected, readOnly }: 
 
   // Scroll to the newest message whenever the list changes.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    // Only this list moves. scrollIntoView would also scroll the whole page on a phone.
+    listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
   }, [messages]);
 
   function handleSend(e: React.FormEvent) {
@@ -54,36 +57,33 @@ export function ChatPanel({ sessionId, myUserId, client, connected, readOnly }: 
   }
 
   return (
-    <div className="flex h-full min-h-[300px] flex-col overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-800">
-      <div className="border-b border-zinc-200 px-3 py-2 text-sm font-medium dark:border-zinc-800">Chat</div>
-      <div className="flex flex-1 flex-col gap-2 overflow-y-auto p-3">
-        {messages.length === 0 && <p className="text-sm text-zinc-400">No messages yet. Say hi 👋</p>}
+    <section aria-label="Chat" className="flex h-96 min-h-0 flex-col overflow-hidden rounded-xl bg-plum-panel lg:h-auto lg:flex-1">
+      <h2 className="px-4 pt-3 font-bold">Chat</h2>
+      <div ref={listRef} className="flex flex-1 flex-col gap-3 overflow-y-auto px-4 py-3">
+        {messages.length === 0 && <p className="text-sm text-haze">No messages yet.</p>}
         {messages.map((m) => {
           const mine = m.senderId === myUserId;
           return (
             <div key={m.id} className={`flex flex-col ${mine ? "items-end" : "items-start"}`}>
-              <div className={`max-w-[85%] whitespace-pre-wrap break-words rounded-lg px-3 py-1.5 text-sm ${
-                mine ? "bg-blue-600 text-white" : "bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100"}`}>
+              {/* Coral = written by the mentor, aqua = written by the student */}
+              <div className={`max-w-[85%] rounded-xl px-3 py-2 text-[15px] wrap-anywhere whitespace-pre-wrap text-plum ${
+                m.senderId === mentorId ? "bg-mentor" : "bg-student"} ${mine ? "rounded-br-sm" : "rounded-bl-sm"}`}>
                 {m.content}
               </div>
-              <span className="mt-0.5 text-[11px] text-zinc-400">
-                {mine ? "You" : m.senderName} · {new Date(m.sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+              <span className="mt-1 text-[13px] text-haze">
+                {mine ? "You" : m.senderName}, {new Date(m.sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
               </span>
             </div>
           );
         })}
-        <div ref={bottomRef} />
       </div>
-      <form onSubmit={handleSend} className="flex gap-2 border-t border-zinc-200 p-2 dark:border-zinc-800">
-        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={2000}
+      <form onSubmit={handleSend} className="flex gap-2 p-3">
+        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} aria-label="Message"
           disabled={readOnly || !connected}
-          placeholder={readOnly ? "Session ended" : connected ? "Type a message…" : "Connecting…"}
-          className="flex-1 rounded-md border border-zinc-300 bg-transparent px-3 py-1.5 text-sm outline-none focus:border-blue-500 dark:border-zinc-700" />
-        <button disabled={readOnly || !connected || !text.trim()}
-          className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50">
-          Send
-        </button>
+          placeholder={readOnly ? "Session ended" : connected ? "Type a message" : "Connecting…"}
+          className="min-h-11 min-w-0 flex-1 rounded-lg border border-plum-line bg-plum px-3 text-base placeholder:text-haze" />
+        <button disabled={readOnly || !connected || !text.trim()} className={`${lightButton} px-4!`}>Send</button>
       </form>
-    </div>
+    </section>
   );
 }
