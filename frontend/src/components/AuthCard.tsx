@@ -1,14 +1,30 @@
-// Shared layout for the login and signup forms.
+import { Logo } from "./ui";
+import { PairScene } from "./PairScene";
+
+// Shared layout for the login and signup forms: picture on the left, form on the right.
 export function AuthCard({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-6 p-8">
-      <h1 className="text-2xl font-semibold">{title}</h1>
-      {children}
+    <main className="flex min-h-dvh flex-1 flex-col md:grid md:grid-cols-2">
+      <div className="flex flex-col justify-between bg-plum p-5 md:p-8">
+        <Logo />
+        <PairScene className="mx-auto hidden w-full max-w-xl md:-mb-8 md:block" />
+      </div>
+      <div className="on-white flex flex-col justify-center px-5 py-10 md:px-12">
+        <div className="mx-auto flex w-full max-w-sm flex-col gap-6">
+          <h1 className="text-4xl leading-tight font-bold">{title}</h1>
+          {children}
+        </div>
+      </div>
     </main>
   );
 }
 
-export const inputClass =
-  "w-full rounded-md border border-zinc-300 bg-transparent px-3 py-2 outline-none focus:border-blue-500 dark:border-zinc-700";
-export const buttonClass =
-  "w-full rounded-md bg-blue-600 px-3 py-2 font-medium text-white hover:bg-blue-700 disabled:opacity-50";
+/** Switches between login and signup, and keeps ?next=… so an invited student still lands in the session. */
+export function AuthSwitchLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <a className="font-semibold underline underline-offset-4" href={href}
+      onClick={(e) => { e.currentTarget.href = href + window.location.search; }}>
+      {children}
+    </a>
+  );
+}

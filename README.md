@@ -1,12 +1,13 @@
 # Mentor–Student Platform
 
-A web app where a mentor and a student join a private session to **video call**, **chat**, and **edit code together** in real time.
+A web app where a mentor and a student join a private session to **video call**, **chat**, and **edit and run code together** in real time.
 
 | Part | Tech |
 |---|---|
 | Frontend | Next.js 16 (React + TypeScript), Tailwind CSS, Monaco Editor |
 | Backend | Spring Boot 4.1 (Java 21): Web MVC, Security (JWT), Data JPA, WebSocket (STOMP) |
 | Database | PostgreSQL (Neon for local dev and production) |
+| Running code | [Wandbox](https://wandbox.org), a free online compiler (no key needed) |
 | Video | WebRTC, with signaling over the Spring WebSocket |
 
 ## Project structure
@@ -40,6 +41,14 @@ mentor-student-platform/
 - Video goes directly between the two browsers (WebRTC); the server only relays the setup messages.
 - Uses Google's free STUN servers. For strict networks, add a free TURN server: see `frontend/.env.example`.
 - Browsers only allow the camera on `localhost` or `https://` sites.
+
+## Running code
+
+- Press **Run** (or Ctrl+Enter). The mentor and the student both see the output.
+- Java, Python, JavaScript, TypeScript, C++, C, Go and SQL run on Wandbox. HTML and CSS show a live preview instead.
+- If the program reads input (`Scanner`, `input()`), type the input in the **Input** tab before you press Run.
+- **Why not run it on our own backend?** The code could read our database password or loop forever. Wandbox runs it in a sandbox. This also means the code you run is sent to wandbox.org, so don't put real passwords in it.
+- Wandbox is run by volunteers and has no uptime promise. To use another server with the same API, set `RUNNER_URL`.
 
 ## Without IntelliJ
 
@@ -78,6 +87,7 @@ mvnw.cmd test                 # run tests (uses an in-memory H2 database)
 | GET | `/api/sessions/{id}/code` | participant | latest editor code + language |
 | GET | `/api/sessions/{id}/messages` | participant | chat history, oldest first |
 | GET | `/api/sessions/{id}/presence` | participant | `{online: [userIds]}` |
+| POST | `/api/sessions/{id}/run` | participant | `{code, language, stdin}` → the result of the run |
 
 Send the token as `Authorization: Bearer <token>`.
 
@@ -90,6 +100,7 @@ Send the JWT in the STOMP CONNECT frame: `Authorization: Bearer <token>`.
 | send | `/app/session/{id}/code` | `{code, language}` |
 | subscribe | `/topic/session/{id}/code` | `{code, language, senderId}` |
 | send | `/app/session/{id}/chat` | `{content}` |
+| subscribe | `/topic/session/{id}/run` | `{runId, state: RUNNING/DONE/PREVIEW/FAILED, runByName, result, …}` |
 | subscribe | `/topic/session/{id}/chat` | `{id, senderId, senderName, content, sentAt}` |
 | send | `/app/session/{id}/signal` | `{type: ready/offer/answer/ice/leave, data}` |
 | subscribe | `/topic/session/{id}/signal` | same + `senderId` (WebRTC signaling) |

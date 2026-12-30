@@ -7,7 +7,7 @@ import { apiGet, apiPost } from "@/lib/api";
 import { getToken, logout, type User } from "@/lib/auth";
 import { extractSessionId, type Session } from "@/lib/sessions";
 import { StatusBadge } from "@/components/StatusBadge";
-import { buttonClass, inputClass } from "@/components/AuthCard";
+import { inputClass, lightButton, Logo, Pair } from "@/components/ui";
 
 // A protected page: without a valid token you are sent to /login.
 export default function DashboardPage() {
@@ -62,55 +62,67 @@ export default function DashboardPage() {
     router.push("/login");
   }
 
-  if (!user) return <main className="p-8">Loading…</main>;
+  if (!user) return <main className="p-8 text-ink-soft">Loading…</main>;
+
+  const isMentor = user.role === "MENTOR";
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-8 p-8">
-      <header className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">Hi, {user.name} 👋</h1>
-          <p className="text-sm text-zinc-500">
-            {user.email} ·{" "}
-            <span className="rounded bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-800">{user.role}</span>
+    <main className="flex flex-1 flex-col">
+      <div className="bg-plum text-white">
+        <header className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-5">
+          <Logo />
+          <div className="flex items-center gap-4 text-sm">
+            <span className="text-haze">{user.email}</span>
+            <button onClick={handleLogout} className="min-h-11 font-semibold underline-offset-4 hover:underline">Log out</button>
+          </div>
+        </header>
+        <section className="mx-auto max-w-5xl px-5 pt-8 pb-12">
+          <p className="flex items-center gap-2 text-lg">
+            Hi, {user.name}
+            <span className={`rounded-md px-2 py-0.5 text-sm font-semibold text-plum ${isMentor ? "bg-mentor" : "bg-student"}`}>
+              {isMentor ? "Mentor" : "Student"}
+            </span>
           </p>
-        </div>
-        <button onClick={handleLogout} className="text-sm text-red-600 underline">Log out</button>
-      </header>
-
-      {user.role === "MENTOR" ? (
-        <section className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
-          <h2 className="font-semibold">Start a new session</h2>
-          <form onSubmit={handleCreate} className="flex gap-2">
-            <input className={inputClass} placeholder="Topic, e.g. Java OOP basics" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={120} />
-            <button className={`${buttonClass} w-auto whitespace-nowrap`}>Create</button>
+          <h1 className="mt-2 text-4xl leading-tight font-bold">{isMentor ? "Start a new session" : "Join a session"}</h1>
+          <form onSubmit={isMentor ? handleCreate : handleJoin} className="mt-6 flex max-w-2xl flex-col gap-3 sm:flex-row sm:items-end">
+            <label className="flex flex-1 flex-col gap-1.5 text-sm font-medium">
+              {isMentor ? "Topic" : "Invite link from your mentor"}
+              {isMentor ? (
+                <input className={inputClass} placeholder="Java OOP basics" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={120} />
+              ) : (
+                <input className={inputClass} placeholder="https://…/session/…" value={joinInput} onChange={(e) => setJoinInput(e.target.value)} required />
+              )}
+            </label>
+            <button className={lightButton}>{isMentor ? "Create session" : "Join session"}</button>
           </form>
+          {error && <p role="alert" className="mt-3 text-danger-soft">{error}</p>}
         </section>
-      ) : (
-        <section className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
-          <h2 className="font-semibold">Join a session</h2>
-          <form onSubmit={handleJoin} className="flex gap-2">
-            <input className={inputClass} placeholder="Paste the invite link from your mentor" value={joinInput} onChange={(e) => setJoinInput(e.target.value)} required />
-            <button className={`${buttonClass} w-auto`}>Join</button>
-          </form>
-        </section>
-      )}
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      </div>
 
-      <section className="flex flex-col gap-2">
-        <h2 className="font-semibold">Your sessions</h2>
-        {sessions.length === 0 && <p className="text-sm text-zinc-500">No sessions yet.</p>}
-        {sessions.map((s) => (
-          <Link key={s.id} href={`/session/${s.id}`}
-            className="flex items-center justify-between rounded-md border border-zinc-200 px-4 py-3 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900">
-            <div>
-              <p className="font-medium">{s.title}</p>
-              <p className="text-xs text-zinc-500">
-                Mentor: {s.mentor.name} · Student: {s.student?.name ?? "not joined yet"}
-              </p>
-            </div>
-            <StatusBadge status={s.status} />
-          </Link>
-        ))}
+      <section className="on-white mx-auto w-full max-w-5xl px-5 py-10">
+        <h2 className="text-2xl font-bold">Your sessions</h2>
+        {sessions.length === 0 && (
+          <p className="mt-3 text-ink-soft">
+            {isMentor ? "No sessions yet. Create one above, then send the invite link to your student." : "No sessions yet. Ask your mentor for an invite link."}
+          </p>
+        )}
+        <ul className="mt-4 divide-y divide-line">
+          {sessions.map((s) => (
+            <li key={s.id}>
+              <Link href={`/session/${s.id}`} className="-mx-3 flex items-center gap-4 rounded-lg px-3 py-4 hover:bg-line/50">
+                <Pair session={s} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-lg font-semibold">{s.title}</span>
+                  <span className="block text-sm text-ink-soft">
+                    {s.mentor.name} and {s.student?.name ?? "no student yet"},{" "}
+                    {new Date(s.createdAt).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })}
+                  </span>
+                </span>
+                <StatusBadge status={s.status} />
+              </Link>
+            </li>
+          ))}
+        </ul>
       </section>
     </main>
   );

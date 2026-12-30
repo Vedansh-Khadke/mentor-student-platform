@@ -1,26 +1,57 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/*
+ * The idea behind the colours: every session has two people, so each person has a colour.
+ * Coral is always the mentor, aqua is always the student (names, chat, cursors, video).
+ * Everything else is plum or white, so those two colours keep their meaning.
+ */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --font-sans: var(--font-schibsted);
+  --font-mono: var(--font-jetbrains);
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-plum: #2d1229; /* main background */
+  --color-plum-deep: #1f0c1c; /* editor and output */
+  --color-plum-panel: #3b1b36; /* panels and inputs on plum */
+  --color-plum-line: #5b3354; /* borders on plum */
+  --color-haze: #cdb3c6; /* quiet text on plum */
+
+  --color-mentor: #ff8f6b;
+  --color-student: #8bdae7;
+
+  --color-ink: #2d1229; /* text on white */
+  --color-ink-soft: #6d5667; /* quiet text on white */
+  --color-line: #e5d9e2; /* borders on white */
+  --color-danger: #c2183c;
+  --color-danger-soft: #ff9aa8; /* error text on plum */
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  color-scheme: light;
+  background: #ffffff;
+  color: var(--color-ink);
+}
+
+button:not(:disabled),
+select:not(:disabled),
+summary {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-student);
+  outline-offset: 2px;
+}
+
+.on-white :focus-visible {
+  outline-color: var(--color-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }
