@@ -7,7 +7,7 @@ A web app where a mentor and a student join a private session to **video call**,
 | Frontend | Next.js 16 (React + TypeScript), Tailwind CSS, Monaco Editor |
 | Backend | Spring Boot 4.1 (Java 21): Web MVC, Security (JWT), Data JPA, WebSocket (STOMP) |
 | Database | PostgreSQL (Neon for local dev and production) |
-| Running code | [Wandbox](https://wandbox.org), a free online compiler (no key needed) |
+| Running code | [Compiler Explorer](https://godbolt.org), a free online compiler (no key needed) |
 | Video | WebRTC, with signaling over the Spring WebSocket |
 
 ## Project structure
@@ -45,10 +45,11 @@ mentor-student-platform/
 ## Running code
 
 - Press **Run** (or Ctrl+Enter). The mentor and the student both see the output.
-- Java, Python, JavaScript, TypeScript, C++, C, Go and SQL run on Wandbox. HTML and CSS show a live preview instead.
-- If the program reads input (`Scanner`, `input()`), type the input in the **Input** tab before you press Run.
-- **Why not run it on our own backend?** The code could read our database password or loop forever. Wandbox runs it in a sandbox. This also means the code you run is sent to wandbox.org, so don't put real passwords in it.
-- Wandbox is run by volunteers and has no uptime promise. To use another server with the same API, set `RUNNER_URL`.
+- Java, Python, C++, C, Go and SQL run on Compiler Explorer. SQL runs on a new, empty SQLite database each time. Most runs take 1 to 3 seconds, but Go takes 20 to 40 seconds because the service builds it from scratch.
+- JavaScript, TypeScript, HTML and CSS run in each person's own browser, in a sandboxed frame.
+- If a Java, Python, C++, C or Go program reads input (`Scanner`, `input()`), type the input in the **Input** tab before you press Run.
+- **Why not run it on our own backend?** The code could read our database password or loop forever. Compiler Explorer runs it in a sandbox. This also means the code is sent to godbolt.org, so don't put real passwords in it.
+- Compiler Explorer is a free community service with no uptime promise. If it is down, the output panel says so and the rest of the room keeps working.
 
 ## Without IntelliJ
 

@@ -38,7 +38,7 @@ func main() {
 ` },
   { id: "sql", label: "SQL", starter: `CREATE TABLE greetings (name TEXT);
 INSERT INTO greetings VALUES ('mentor'), ('student');
-SELECT 'Hello, ' || name FROM greetings;
+SELECT 'Hello, ' || name AS greeting FROM greetings;
 ` },
   { id: "html", label: "HTML", starter: `<h1>Hello, mentor!</h1>
 <button onclick="this.textContent = 'Clicked'">Click me</button>

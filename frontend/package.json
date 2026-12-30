@@ -14,7 +14,8 @@
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "sockjs-client": "^1.6.1"
+    "sockjs-client": "^1.6.1",
+    "sucrase": "^3.35.1"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",

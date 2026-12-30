@@ -7,7 +7,7 @@ import java.util.UUID;
  * One run sends two events with the same runId: first RUNNING, then DONE, PREVIEW or FAILED.
  *
  * @param result  filled in when state is DONE
- * @param preview the HTML or CSS to show when state is PREVIEW (the browser renders it)
+ * @param preview the HTML, CSS or JavaScript when state is PREVIEW (each browser runs it itself)
  * @param error   what went wrong when state is FAILED (the run service itself had a problem)
  */
 public record RunEvent(UUID runId, State state, String language, UUID runById, String runByName,

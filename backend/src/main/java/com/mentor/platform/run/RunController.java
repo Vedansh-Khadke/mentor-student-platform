@@ -31,7 +31,7 @@ import jakarta.validation.Valid;
 @RestController
 public class RunController {
 
-    private static final Set<String> PREVIEW_LANGUAGES = Set.of("html", "css");
+    private static final Set<String> PREVIEW_LANGUAGES = Set.of("html", "css", "javascript", "typescript");
 
     private final CodeRunner runner;
     private final SessionService sessionService;
@@ -64,7 +64,7 @@ public class RunController {
             UUID runId = UUID.randomUUID();
             String name = sessionService.participantName(id, me.id());
             if (preview) {
-                // HTML and CSS don't run on a server: each browser shows the page itself.
+                // These run in the browser anyway, so each browser runs them itself, in a sandbox.
                 return broadcast(id, new RunEvent(runId, State.PREVIEW, req.language(), me.id(), name, null, req.code(), null));
             }
             broadcast(id, new RunEvent(runId, State.RUNNING, req.language(), me.id(), name, null, null, null));

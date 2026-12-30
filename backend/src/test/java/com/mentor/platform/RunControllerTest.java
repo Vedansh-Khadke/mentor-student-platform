@@ -21,27 +21,27 @@ import com.sun.net.httpserver.HttpServer;
 /** Uses a small fake compiler service, so the tests are fast and work offline. */
 class RunControllerTest extends WebSocketTestSupport {
 
-    private static final String COMPILERS = """
-            [{"name":"gcc-head-c"},{"name":"gcc-13.2.0-c"},{"name":"gcc-9.3.0"},{"name":"gcc-13.2.0"},
-             {"name":"openjdk-jdk-21+35"},{"name":"openjdk-jdk-22+36"},{"name":"cpython-3.9.3"},{"name":"cpython-3.13.8"}]""";
+    private static final String RAN = """
+            {"code":0,"didExecute":true,"timedOut":false,"stdout":[{"text":"hi"},{"text":"there"}],"stderr":[]}""";
+    private static final String DID_NOT_COMPILE = """
+            {"code":1,"didExecute":false,"stdout":[],"stderr":[{"text":"same error again"}],
+             "buildResult":{"code":1,"stdout":[],"stderr":[{"text":"\\u001b[31merror:\\u001b[0m missing ;"}]}}""";
 
     private static HttpServer fake;
     private static volatile String lastRequest;
+    private static volatile String lastPath;
     private static volatile int answerStatus;
+    private static volatile String answer;
 
     @DynamicPropertySource
     static void useFakeCompiler(DynamicPropertyRegistry registry) throws IOException {
         fake = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
         fake.createContext("/", exchange -> {
-            boolean list = exchange.getRequestURI().getPath().equals("/api/list.json");
-            if (!list) {
-                lastRequest = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
-            }
-            byte[] body = (list ? COMPILERS : """
-                    {"status":"0","signal":"","compiler_message":"","program_output":"hi\\n","program_error":""}""")
-                    .getBytes(StandardCharsets.UTF_8);
+            lastPath = exchange.getRequestURI().getPath();
+            lastRequest = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            byte[] body = answer.getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
-            exchange.sendResponseHeaders(list ? 200 : answerStatus, body.length);
+            exchange.sendResponseHeaders(answerStatus, body.length);
             exchange.getResponseBody().write(body);
             exchange.close();
         });
@@ -58,6 +58,7 @@ class RunControllerTest extends WebSocketTestSupport {
     void reset() {
         lastRequest = null;
         answerStatus = 200;
+        answer = RAN;
     }
 
     private record Answer(int status, Map<String, Object> body) {
@@ -86,30 +87,30 @@ class RunControllerTest extends WebSocketTestSupport {
         assertThat(mentorRuns.poll(5, TimeUnit.SECONDS)).containsEntry("state", "RUNNING").containsEntry("runByName", "STUDENT");
         Map<String, Object> done = mentorRuns.poll(5, TimeUnit.SECONDS);
         assertThat(done).containsEntry("state", "DONE");
-        assertThat(done.get("result").toString()).contains("output=hi");
-        // Newest compiler, "public" removed only from the top-level class, and stdin passed on.
-        assertThat(lastRequest).contains("openjdk-jdk-22+36").contains("\"class Main").contains("public static class Inner")
+        assertThat(done.get("result").toString()).contains("output=hi\nthere\n");
+        // "public" is removed only from the top-level class, and stdin is passed on.
+        assertThat(lastPath).startsWith("/api/compiler/java");
+        assertThat(lastRequest).contains("\"class Main").contains("public static class Inner")
                 .contains("\"stdin\":\"7\"");
     }
 
     @Test
-    void picksTheNewestVersionByNumber() {
+    void compilerErrorsAreShownOnceAndWithoutColorCodes() {
         String mentor = signup("MENTOR");
         String id = post("/api/sessions/create", mentor, Map.of("title", "Run"));
-        run(id, mentor, "python", "print(1)");
-        assertThat(lastRequest).contains("cpython-3.13.8");
-        run(id, mentor, "cpp", "int main(){}");
-        assertThat(lastRequest).contains("\"gcc-13.2.0\"");
-        run(id, mentor, "c", "int main(){}");
-        assertThat(lastRequest).contains("\"gcc-13.2.0-c\"");
+        answer = DID_NOT_COMPILE;
+        Object result = run(id, mentor, "cpp", "int main(){}").body().get("result");
+        assertThat(result).isEqualTo(Map.of("compileOutput", "error: missing ;\n", "output", "", "errorOutput", "",
+                "exitCode", 1, "timedOut", false));
     }
 
     @Test
-    void htmlIsSentBackAsPreviewWithoutTheCompiler() {
+    void webCodeIsSentBackAsPreviewWithoutTheCompiler() {
         String mentor = signup("MENTOR");
         String id = post("/api/sessions/create", mentor, Map.of("title", "Run"));
         assertThat(run(id, mentor, "html", "<h1>Hi</h1>").body())
                 .containsEntry("state", "PREVIEW").containsEntry("preview", "<h1>Hi</h1>");
+        assertThat(run(id, mentor, "javascript", "console.log(1)").body()).containsEntry("state", "PREVIEW");
         assertThat(lastRequest).isNull();
     }
 
