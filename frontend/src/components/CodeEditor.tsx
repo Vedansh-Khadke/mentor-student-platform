@@ -169,7 +169,8 @@ export function CodeEditor({ sessionId, myUserId, mentorId, client, connected, r
           options={{ readOnly, minimap: { enabled: false }, fontSize: 15, automaticLayout: true, padding: { top: 12 }, scrollBeyondLastLine: false }}
         />
       </div>
-      <RunPanel run={run} error={runError} mentorId={mentorId} myUserId={myUserId} stdin={stdin} onStdin={setStdin} readOnly={readOnly} />
+      <RunPanel run={run} error={runError} mentorId={mentorId} myUserId={myUserId} stdin={stdin} onStdin={setStdin} readOnly={readOnly}
+        usesInput={["java", "python", "cpp", "c", "go"].includes(language)} />
     </section>
   );
 }

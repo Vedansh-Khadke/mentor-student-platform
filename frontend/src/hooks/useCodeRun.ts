@@ -3,8 +3,9 @@
 import type { Client } from "@stomp/stompjs";
 import { useEffect, useState } from "react";
 import { apiPost } from "@/lib/api";
+import { typescriptToJavascript } from "@/lib/preview";
 
-export type RunResult = { compileOutput: string; output: string; errorOutput: string; exitCode: number; signal: string };
+export type RunResult = { compileOutput: string; output: string; errorOutput: string; exitCode: number; timedOut: boolean };
 
 export type CodeRun = {
   runId: string;
@@ -51,7 +52,8 @@ export function useCodeRun(sessionId: string, client: Client | null, connected: 
     setError(null);
     setStarting(true);
     try {
-      receive(await apiPost<CodeRun>(`/api/sessions/${sessionId}/run`, { code, language, stdin }));
+      const runnable = language === "typescript" ? await typescriptToJavascript(code) : code;
+      receive(await apiPost<CodeRun>(`/api/sessions/${sessionId}/run`, { code: runnable, language, stdin }));
     } catch (e) {
       setError((e as Error).message);
     } finally {
