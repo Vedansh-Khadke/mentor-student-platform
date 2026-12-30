@@ -18,8 +18,16 @@ class HealthControllerTest {
     private MockMvc mockMvc;
 
     @Test
-    void healthIsPublicAndReportsDatabase() throws Exception {
+    void healthIsPublicAndSkipsDatabase() throws Exception {
         mockMvc.perform(get("/api/health"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("UP"))
+            .andExpect(jsonPath("$.database").doesNotExist());
+    }
+
+    @Test
+    void databaseHealthIsPublicAndReportsDatabase() throws Exception {
+        mockMvc.perform(get("/api/health/db"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("UP"))
             .andExpect(jsonPath("$.database").value("UP"));

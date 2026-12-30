@@ -26,7 +26,7 @@ mentor-student-platform/
 3. **Lombok:** IntelliJ bundles the Lombok plugin. If asked, click "Enable annotation processing".
 4. **Backend secrets:** copy `backend/.env.example` to `backend/.env` and fill in your Neon database values and a `JWT_SECRET`. `.env` is git-ignored.
 5. **Run the backend:** open `backend/src/main/java/com/mentor/platform/PlatformApplication.java` and click the green ▶ next to `main`.
-   Check http://localhost:8080/api/health, which should show `"database":"UP"`.
+   Check http://localhost:8080/api/health/db, which should show `"database":"UP"`.
 6. **Frontend:** open IntelliJ's Terminal (Alt+F12):
    ```
    cd frontend
@@ -74,7 +74,8 @@ mvnw.cmd test                 # run tests (uses an in-memory H2 database)
 
 | Method | Path | Who | What |
 |---|---|---|---|
-| GET | `/api/health` | anyone | backend + database status |
+| GET | `/api/health` | anyone | is the backend up? (doesn't use the database) |
+| GET | `/api/health/db` | anyone | backend + database status |
 | POST | `/api/auth/signup` | anyone | `{name, email, password, role}` → `{token, user}` |
 | POST | `/api/auth/login` | anyone | `{email, password}` → `{token, user}` |
 | GET | `/api/auth/me` | logged in | current user |

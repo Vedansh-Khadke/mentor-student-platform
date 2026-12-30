@@ -51,7 +51,7 @@ Keep your `backend/.env` file open, because you'll copy `DB_URL`, `DB_USERNAME` 
 6. Open **Advanced** and set **Health Check Path** to `/api/health`.
 7. Click **Deploy Web Service**. The first build takes about **5–10 minutes**. Wait for **"Your service is live 🎉"** in the logs.
 8. At the top you'll see your address, something like `https://mentor-platform-api.onrender.com`.
-   Open `https://mentor-platform-api.onrender.com/api/health` in your browser. You should see `"database":"UP"`.
+   Open `https://mentor-platform-api.onrender.com/api/health/db` in your browser. You should see `"database":"UP"`.
 
 ---
 
@@ -93,7 +93,10 @@ The backend only accepts requests from websites it knows about, so tell it your 
 
 ## Good to know
 
-- **The first visit after 15 idle minutes is slow:** the free Render server goes to sleep and needs about 1 minute to wake up. The home page shows "Waking up the free server…" while it does.
+- **The backend keeps itself awake:** free Render servers sleep after 15 minutes without a visit, so ours visits its own address every 5 minutes (`KeepAwakeJob.java`). There is nothing to set up.
+- **It can still go offline sometimes:** Render may restart a free server at any time, and each deploy restarts it too. The home page shows "Waking up the free server…" if it's slow. Only a paid Render plan avoids this.
+- **Keep only one free service on Render:** you get 750 free hours a month, and one always-on server uses up to 744. A second one would use up the hours, and Render would stop both until the next month.
+- **Keep Render's Health Check Path as `/api/health`**, not `/api/health/db`. Render calls it every few seconds, and using the database that often would use up Neon's free hours (100 CU-hours, about 400 hours awake a month).
 - **Every push to `main` deploys automatically** on both Render and Vercel.
 - **Video doesn't connect on some college or office Wi-Fi networks?** Add a free TURN server: sign up at https://www.metered.ca/tools/openrelay/ (20 GB/month free), then add `NEXT_PUBLIC_TURN_CREDENTIALS_URL` in Vercel → Settings → Environment Variables and redeploy.
 - **Logs:** Render → your service → **Logs** (backend errors). Vercel → your project → **Logs** (frontend).
