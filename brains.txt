@@ -240,14 +240,14 @@ STEP 6. THE MENTOR CREATES A SESSION
 STEP 7. OPENING THE ROOM = JOINING
   - SessionRoom.tsx calls POST /api/sessions/join. SessionService.join decides:
       the mentor of this session    -> just gets the session
+      the same student again        -> gets the session (a page refresh)
       a different mentor            -> 403, only students can join
       the session has ended         -> 410 for a new student
-      the same student again        -> gets the session (a page refresh)
       another student is in it      -> 409, already has a student
       a new student, free place     -> becomes the student, status ACTIVE
-  - Note: the check for "same student" comes after the check for "ended". So a
-    student who reopens an ENDED session through this call gets the 410 message
-    "This session has ended", while its mentor can still open and read it.
+  - Note: the check for "same student" comes before the check for "ended". So both
+    the mentor and the student of an ENDED session can open it again to read the
+    code and chat. It stays ENDED, and other students get the 410 message.
   - When a student joins, the new session is broadcast on .../status, so the
     mentor's page changes from "Waiting" to "Active" without a refresh.
 
@@ -833,7 +833,7 @@ preview.ts                Web languages in the browser.
 11. TESTS: EVERY TEST AND WHAT IT PROVES
 ================================================================================
 
-27 tests in backend/src/test/java/com/mentor/platform/. All pass (30 Dec 2026).
+28 tests in backend/src/test/java/com/mentor/platform/. All pass (30 Dec 2026).
 Run them with Terminal > Run Task > Backend tests in VS Code, or
 .\mvnw.cmd test in the backend folder.
 
@@ -846,11 +846,13 @@ AuthControllerTest (5)
   duplicateEmailIsRejected       409
   invalidSignupGives400          bad email and short password
   rolesAreEnforced               student gets 403, fake token gets 401
-SessionControllerTest (6)
+SessionControllerTest (7)
   fullSessionFlow                create, join, join again, read, list, end
   studentsCannotCreateSessions   403
   secondStudentGetsSessionFull   409
   endedSessionCannotBeJoined     410
+  bothPeopleCanReopenAnEndedSessionButOthersCannot
+                                 its two people can read it; others get 410 and 404
   strangersCannotSeeOrEndASession  404, and 403 for joining as another mentor
   unknownSessionIs404
 CodeSyncWebSocketTest (3)
@@ -954,7 +956,7 @@ REST                                   WHO              WHAT
 ERROR NUMBERS
   400 bad input        401 not logged in     403 wrong role
   404 not found, or not yours                409 already taken or already running
-  410 the session has ended
+  410 the session has ended (only for people who were not in it)
 
 WEBSOCKET at /ws
   Browser sends to                     Server broadcasts to
@@ -991,7 +993,6 @@ WEBSOCKET at /ws
   - A sudden stop of the backend can lose the last 5 seconds or so of typing.
   - Last write wins: if both type at the same moment, one change can be lost. Google
     Docs merges changes; this project doesn't.
-  - The student can't reopen an ended session (see section 5, step 7). The mentor can.
   - Video can fail on strict college or office networks without a TURN server.
   - Browsers allow the camera only on localhost and on https sites.
   - Compiler Explorer is a free service from others and can be down. The code you run
@@ -1019,6 +1020,7 @@ WEBSOCKET at /ws
     Run button moved from Wandbox to Compiler Explorer
     Wake-up call for the live backend
     VS Code dev server, new README, this file
+    Students can reopen their ended sessions to read the code and chat
 
 
 ================================================================================

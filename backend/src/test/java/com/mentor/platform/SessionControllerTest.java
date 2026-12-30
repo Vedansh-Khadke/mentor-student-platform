@@ -103,6 +103,33 @@ class SessionControllerTest {
     }
 
     @Test
+    void bothPeopleCanReopenAnEndedSessionButOthersCannot() throws Exception {
+        String mentor = signup("MENTOR");
+        String student = signup("STUDENT");
+        String other = signup("STUDENT");
+        String id = createSession(mentor);
+        postJson("/api/sessions/join", student, idBody(id)).andExpect(status().isOk());
+        postJson("/api/sessions/end", mentor, idBody(id)).andExpect(status().isOk());
+
+        for (String person : new String[] {mentor, student}) {
+            // Reopening must not bring the session back to life.
+            postJson("/api/sessions/join", person, idBody(id))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("ENDED"));
+            for (String part : new String[] {"/code", "/messages"}) {
+                mockMvc.perform(get("/api/sessions/" + id + part).header("Authorization", "Bearer " + person))
+                        .andExpect(status().isOk());
+            }
+        }
+
+        postJson("/api/sessions/join", other, idBody(id)).andExpect(status().isGone());
+        for (String part : new String[] {"", "/code", "/messages"}) {
+            mockMvc.perform(get("/api/sessions/" + id + part).header("Authorization", "Bearer " + other))
+                    .andExpect(status().isNotFound());
+        }
+    }
+
+    @Test
     void strangersCannotSeeOrEndASession() throws Exception {
         String id = createSession(signup("MENTOR"));
         String stranger = signup("MENTOR");

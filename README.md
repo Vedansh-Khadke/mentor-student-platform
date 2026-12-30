@@ -137,7 +137,7 @@ Backend tests (they use an in-memory H2 database, not your real one): `.\mvnw.cm
 | GET | `/api/auth/me` | logged in | current user |
 | GET | `/api/auth/mentor-only` | MENTOR | role-check demo |
 | POST | `/api/sessions/create` | MENTOR | `{title}` → new session (WAITING) |
-| POST | `/api/sessions/join` | logged in | `{sessionId}` → student joins (ACTIVE) |
+| POST | `/api/sessions/join` | logged in | `{sessionId}` → student joins (ACTIVE); its two people can also reopen an ended session to read it |
 | POST | `/api/sessions/end` | participant | `{sessionId}` → ENDED |
 | GET | `/api/sessions/{id}` | participant | session details |
 | GET | `/api/sessions/mine` | logged in | my sessions, newest first |

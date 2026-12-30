@@ -22,7 +22,7 @@ import com.mentor.platform.user.UserRepository;
  * All the session rules live here:
  *  - only mentors create sessions
  *  - one student per session; a second student gets "session is full"
- *  - ended sessions can't be joined
+ *  - ended sessions can't be joined, but their mentor and student can still open them to read
  *  - only the two participants can see or end a session
  *
  * @Transactional = each method runs in one database transaction, so either all
@@ -69,6 +69,11 @@ public class SessionService {
         if (session.getMentor().getId().equals(me.id())) {
             return SessionDto.from(session);
         }
+        // The student of this session coming back: a page refresh, or reading it after it ended.
+        // This must stay above the ENDED check, which is only for people who never joined.
+        if (session.isParticipant(me.id())) {
+            return SessionDto.from(session);
+        }
         if (me.role() != Role.STUDENT) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only students can join someone else's session");
         }
@@ -76,9 +81,6 @@ public class SessionService {
             throw new ResponseStatusException(HttpStatus.GONE, "This session has ended");
         }
         if (session.getStudent() != null) {
-            if (session.getStudent().getId().equals(me.id())) {
-                return SessionDto.from(session); // re-joining, e.g. after a page refresh
-            }
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This session already has a student");
         }
 
