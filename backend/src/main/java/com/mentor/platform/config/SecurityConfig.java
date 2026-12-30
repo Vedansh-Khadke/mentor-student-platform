@@ -40,7 +40,7 @@ public class SecurityConfig {
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/health", "/api/auth/signup", "/api/auth/login", "/error").permitAll()
+                .requestMatchers("/api/health", "/api/health/db", "/api/auth/signup", "/api/auth/login", "/error").permitAll()
                 // The WebSocket handshake is open; the JWT is checked in StompAuthInterceptor.
                 .requestMatchers("/ws/**").permitAll()
                 .requestMatchers("/api/auth/mentor-only", "/api/sessions/create").hasRole("MENTOR")

@@ -22,10 +22,10 @@ export default function Home() {
 
   // Runs once after the page loads: ask the backend if it and the database are up.
   useEffect(() => {
-    // The free Render server sleeps after 15 idle minutes and needs ~1 minute to wake up.
+    // The backend keeps itself awake, but after a restart it can still need ~1 minute.
     // If the check takes more than 4 s, tell the user instead of looking broken.
     const timer = setTimeout(() => setSlow(true), 4000);
-    apiGet<Health>("/api/health")
+    apiGet<Health>("/api/health/db")
       .then(setHealth)
       .catch((e: Error) => setError(e.message))
       .finally(() => clearTimeout(timer));

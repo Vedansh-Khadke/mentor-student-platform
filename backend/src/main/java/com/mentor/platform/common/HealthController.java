@@ -9,8 +9,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * GET /api/health tells us two things: the server is up, and it can reach the database.
- * It is the "Day 1 deliverable" check: backend running + DB connected.
+ * Two checks:
+ *  - GET /api/health    the server is up. Render and KeepAwakeJob call this all day, so it must
+ *                       not use the database: that would keep Neon awake and use up its free hours.
+ *  - GET /api/health/db the server is up AND it can reach the database. The home page calls this.
  */
 @RestController
 public class HealthController {
@@ -24,6 +26,11 @@ public class HealthController {
 
     @GetMapping("/api/health")
     public Map<String, Object> health() {
+        return Map.of("status", "UP");
+    }
+
+    @GetMapping("/api/health/db")
+    public Map<String, Object> healthWithDatabase() {
         boolean dbUp;
         String dbName;
         try (Connection connection = dataSource.getConnection()) {
